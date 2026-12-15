@@ -100,7 +100,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 
 /* Play screen */
 .play { gap: var(--space-10); }
-.play header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: var(--space-10); }
+.play header { position: relative; z-index: 2; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: var(--space-10); }
 /* Top left: back to the main menu, and back to the game's levels. */
 .game-nav { justify-self: start; display: flex; gap: var(--space-6); }
 .game-nav .back { gap: var(--space-6); padding: 0 var(--space-14) 0 var(--space-10); }
@@ -377,6 +377,56 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 }
 
 /* Counting: everything lies together on one board, with nothing drawn between the groups. */
+/* The number tour: the hundred board, a sum, the moves so far and the arrows. */
+.board-tour { display: flex; min-height: 0; flex: 1; touch-action: manipulation; }
+.board-reach { cursor: pointer; }
+.tour-scene { display: block; width: 100%; height: 100%; min-height: 0; }
+.tour-token { transition: transform 0.22s ease-out, --turn 0.25s ease-out; }
+.tour-pick { display: flex; gap: var(--space-6); }
+/* The question once the moves add up: over the column of controls, beside the board, which stays in sight. */
+.tour-ask {
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  padding: var(--space-24);
+  border-radius: 32px;
+  background: var(--surface);
+  box-shadow: 0 0 0 5px #ffe27a, 0 20px 50px rgb(0 0 0 / 0.25);
+  color: var(--bubble-ink);
+  text-align: center;
+  font-weight: 800;
+  animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+/* Upright: over the controls, at the bottom of the screen. */
+.tour-ask { position: fixed; left: max(5vw, 1rem); right: max(5vw, 1rem); bottom: max(5vh, 1rem); }
+.tour-ask p { margin: 0; }
+.tour-ask-lead { font-size: 20px; }
+.tour-ask-sum { white-space: nowrap; font-size: clamp(2rem, 6dvh, 3rem); font-weight: 900; line-height: 1.1; }
+.tour-ask-blank { display: inline-block; min-width: 1.8em; border-bottom: 5px solid var(--title); color: #9aa6c4; }
+.game .tour-ask .key,
+.game .tour-ask .actions .secondary { background: var(--ground); }
+.tour-ask-typed { color: var(--title); }
+.tour-ask-note { font-size: 16px; color: var(--ink); }
+.game .tour-pick-one { flex: 1; display: grid; place-items: center; min-height: 3.25rem; padding: var(--space-4); border-radius: var(--radius-chip); background: var(--surface); box-shadow: inset 0 0 0 2px transparent; }
+.game .tour-pick-one.tour-picked { box-shadow: inset 0 0 0 3px var(--title); background: #eef3ff; }
+.tour-pick-art { height: clamp(2.25rem, 6dvh, 3rem); width: auto; }
+.tour-sum { white-space: nowrap; font-size: clamp(2rem, 6dvh, 3.25rem); font-weight: 900; }
+.tour-blank { color: var(--title); }
+.tour-moves { display: flex; align-items: center; gap: var(--space-10); min-height: 3rem; padding: var(--space-6) var(--space-14); border-radius: var(--radius-chip); background: var(--surface); font-weight: 800; }
+.tour-chips { flex: 1; display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.tour-chip { padding: 0 var(--space-6); border-radius: 8px; background: #fff1b8; font-size: 15px; line-height: 1.6; }
+.tour-chip-back { background: #ffd9d0; }
+.tour-none { color: #8a93a8; font-size: 15px; }
+.tour-total { white-space: nowrap; font-size: 20px; }
+.tour-total strong { font-size: 28px; color: var(--title); }
+.tour-pad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-areas: ". up ." "left down right"; gap: var(--space-6); }
+.tour-pad .key { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; padding: var(--space-4) 0; }
+.tour-pad .key small { font-size: 14px; font-weight: 800; color: var(--title); }
+.tour-up { grid-area: up; }
+.tour-left { grid-area: left; }
+.tour-down { grid-area: down; }
+.tour-right { grid-area: right; }
 .board-table { display: flex; min-height: 0; }
 .table-scene { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
 /* The key beside the pile: one of each piece, at the same size, and what it is worth. */
@@ -441,6 +491,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   .play .board { grid-column: 1; grid-row: 2 / -1; }
   .play .cheer { grid-column: 2; grid-row: 2; align-self: end; }
   .play .controls { grid-column: 2; grid-row: 3; }
+  .play .tour-ask { position: static; grid-column: 2; grid-row: 2 / -1; align-self: end; }
   .play .message { font-size: 22px; }
   .game.play .source { font-size: 17px; }
 }

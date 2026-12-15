@@ -9,6 +9,7 @@ import { eggModels } from "./egg";
 import { milkModels } from "./milk";
 import { sausageModels } from "./sausage";
 import { sushiModels } from "./sushi";
+import { tourModel } from "./tour";
 
 type Models = { ones: () => Object3D; tens: () => Object3D; hundreds: () => Object3D };
 const SETS: Record<string, Models> = {
@@ -28,6 +29,8 @@ export function buildModel(id: string): Object3D {
   if (set === "balance") return balanceModel([place, ...rest]);
   // The mat under a carried group, in addition: "mat/carry/60".
   if (set === "mat") return matModel([place, ...rest]);
+  // The number tour's hundred board and its tokens: "tour/tile/37/plain", "tour/token/unicorn".
+  if (set === "tour") return tourModel([place, ...rest]);
   const models = SETS[set];
   if (!models || !(place in models)) throw new Error(`no model ${id}`);
   return models[place as keyof Models]();

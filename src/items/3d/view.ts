@@ -6,11 +6,14 @@ import {
   DirectionalLight,
   Group,
   HemisphereLight,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
   Quaternion,
+  Raycaster,
   Scene,
+  Vector2,
   Vector3,
   WebGLRenderer,
   type Material,
@@ -49,7 +52,39 @@ type Ready = {
   hasWrapper: boolean;
   /** The space it takes, around its own origin. */
   bounds: Box3;
+  /** Its outline: the corners of its footprint, at its bottom and at its top. Tighter than `bounds` for something turned. */
+  outline: Vector3[];
 };
+
+/** The corners of the footprint (x, z) of everything in the meshes, at their lowest and highest. */
+function outlineOf(meshes: Mesh[]): Vector3[] {
+  const pts: [number, number][] = [];
+  let low = Infinity;
+  let high = -Infinity;
+  for (const m of meshes) {
+    const a = m.geometry.getAttribute("position");
+    for (let i = 0; i < a.count; i++) {
+      pts.push([a.getX(i), a.getZ(i)]);
+      low = Math.min(low, a.getY(i));
+      high = Math.max(high, a.getY(i));
+    }
+  }
+  if (!pts.length) return [];
+  // The convex hull of the footprint, by the monotone chain.
+  pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list: [number, number][]) => {
+    const h: [number, number][] = [];
+    for (const p of list) {
+      while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop();
+      h.push(p);
+    }
+    h.pop();
+    return h;
+  };
+  const hull = [...half(pts), ...half([...pts].reverse())];
+  return hull.flatMap(([x, z]) => [new Vector3(x, low, z), new Vector3(x, high, z)]);
+}
 
 /** Splits a mesh's geometry into one geometry per material, in world space, unindexed, with the same attributes. */
 function pieces(mesh: Mesh): { geometry: BufferGeometry; material: Material }[] {
@@ -114,7 +149,7 @@ function prepare(id: string): Ready {
     holder.add(mesh);
     return { mesh, wrapper, material };
   });
-  r = { holder, parts, hasWrapper: parts.some((p) => p.wrapper), bounds: new Box3().setFromObject(holder) };
+  r = { holder, parts, hasWrapper: parts.some((p) => p.wrapper), bounds: new Box3().setFromObject(holder), outline: outlineOf(parts.map((p) => p.mesh)) };
   ready.set(id, r);
   return r;
 }
@@ -248,28 +283,63 @@ const slab = new Mesh(new BoxGeometry(1, 1, 1), SAND);
  * camera shows `frame` (in layout units, as the isometric drawing would) in
  * that box; swung by `turn`, it keeps aiming at the middle of the group.
  */
-export function drawGroup(placed: Placed[], floor: Slab | null, frame: Rect, box: { x: number; y: number; width: number; height: number }, turn: Turn, fit: Rect = frame) {
+/** How a group was last seen: the camera's lens and where it stood. */
+export type Seen = { projection: Matrix4; world: Matrix4 };
+
+const ray = new Raycaster();
+const eye = new PerspectiveCamera();
+
+/**
+ * Which of the pieces, as a group was last seen, is under a point of the
+ * picture (x and y from -1 to 1, up positive): the index of the nearest one
+ * hit, or -1.
+ */
+export function hitIn(seen: Seen, placed: Placed[], x: number, y: number): number {
+  eye.projectionMatrix.copy(seen.projection);
+  eye.projectionMatrixInverse.copy(seen.projection).invert();
+  eye.matrixWorld.copy(seen.world);
+  eye.matrixWorldInverse.copy(seen.world).invert();
+  ray.setFromCamera(new Vector2(x, y), eye);
+  let best = -1;
+  let nearest = Infinity;
+  placed.forEach((p, i) => {
+    const r = prepare(p.id);
+    r.holder.position.set(p.u, p.lift ?? 0, p.v);
+    standing(p, r.holder.quaternion);
+    r.holder.scale.setScalar(p.scale);
+    r.holder.updateMatrixWorld(true);
+    const hit = ray.intersectObject(r.holder, true)[0];
+    if (hit && hit.distance < nearest) {
+      nearest = hit.distance;
+      best = i;
+    }
+  });
+  return best;
+}
+
+export function drawGroup(placed: Placed[], floor: Slab | null, frame: Rect, box: { x: number; y: number; width: number; height: number }, turn: Turn, fit: Rect = frame): Seen | null {
   const gl = renderer!;
   const s = scene!;
-  if (!placed.length && !floor) return;
+  if (!placed.length && !floor) return null;
 
   // The middle of the group, and how big it is.
   // Each piece's corners, as it stands, turned and tipped: what the camera must fit in.
   const all = new Box3();
   const points: Vector3[] = [];
-  const corners = (b: Box3, scale: number, q: Quaternion, at: Vector3) => {
-    for (let i = 0; i < 8; i++) {
-      const c = new Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).multiplyScalar(scale).applyQuaternion(q).add(at);
+  const corners = (outline: Vector3[], scale: number, q: Quaternion, at: Vector3) => {
+    for (const o of outline) {
+      const c = o.clone().multiplyScalar(scale).applyQuaternion(q).add(at);
       points.push(c);
       all.expandByPoint(c);
     }
   };
+  const boxCorners = (b: Box3) => Array.from({ length: 8 }, (_, i) => new Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z));
   const ready = placed.map((p) => {
     const r = prepare(p.id);
-    corners(r.bounds, p.scale, standing(p, new Quaternion()), new Vector3(p.u, p.lift ?? 0, p.v));
+    corners(r.outline, p.scale, standing(p, new Quaternion()), new Vector3(p.u, p.lift ?? 0, p.v));
     return r;
   });
-  if (floor) corners(new Box3(new Vector3(floor.u0, -floor.edge, floor.v0), new Vector3(floor.u1, 0, floor.v1)), 1, new Quaternion(), new Vector3());
+  if (floor) corners(boxCorners(new Box3(new Vector3(floor.u0, -floor.edge, floor.v0), new Vector3(floor.u1, 0, floor.v1))), 1, new Quaternion(), new Vector3());
   const center = all.getCenter(new Vector3());
   const distance = FOCAL * Math.max(40, all.getSize(new Vector3()).length());
 
@@ -321,4 +391,5 @@ export function drawGroup(placed: Placed[], floor: Slab | null, frame: Rect, box
     gl.render(s, camera);
     s.remove(r.holder);
   });
+  return { projection: camera.projectionMatrix.clone(), world: camera.matrixWorld.clone() };
 }

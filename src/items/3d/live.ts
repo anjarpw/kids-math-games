@@ -1,7 +1,7 @@
 import { COS, SIN, type Rect } from "./core";
 import { modelRect } from "./registry";
 import { fontsReady } from "./render";
-import { canvasAtLeast, drawGroup, ELEVATION, sharedCanvas, type Placed, type Slab, type Turn } from "./view";
+import { canvasAtLeast, drawGroup, ELEVATION, hitIn, sharedCanvas, type Placed, type Seen, type Slab, type Turn } from "./view";
 
 /*
  * Browser only. A live region is an <svg> with a 2D canvas laid over it. The
@@ -33,7 +33,14 @@ const HIGHEST = 48 * DEGREES;
 /** How quickly the camera catches up with the pointer, each frame. */
 const EASE = 0.15;
 
-export type Region = { host: Element; canvas: HTMLCanvasElement; dirty: boolean; turn: Turn | null };
+export type Region = {
+  host: Element;
+  canvas: HTMLCanvasElement;
+  dirty: boolean;
+  turn: Turn | null;
+  /** Each group as it was last drawn: how it was seen, its pieces, and their placeholders. */
+  seen: { seen: Seen; placed: Placed[]; els: Element[] }[];
+};
 
 const regions = new Set<Region>();
 let pointer: { x: number; y: number } | null = null;
@@ -72,7 +79,7 @@ function start() {
 /** A region of pieces drawn live: an svg, or a world, an element with svgs inside. */
 export function addRegion(host: Element, canvas: HTMLCanvasElement): Region {
   start();
-  const region: Region = { host, canvas, dirty: true, turn: null };
+  const region: Region = { host, canvas, dirty: true, turn: null, seen: [] };
   regions.add(region);
   schedule();
   return region;
@@ -80,6 +87,28 @@ export function addRegion(host: Element, canvas: HTMLCanvasElement): Region {
 
 export function removeRegion(region: Region) {
   regions.delete(region);
+}
+
+/**
+ * The placeholder of the piece drawn under a point of the screen, in a live
+ * region inside `within`, as last drawn: the nearest one, if any.
+ */
+export function pick(clientX: number, clientY: number, within: Element): Element | null {
+  let best: Element | null = null;
+  for (const r of regions) {
+    if (!within.contains(r.host)) continue;
+    const box = r.canvas.getBoundingClientRect();
+    if (!box.width || !box.height) continue;
+    const x = ((clientX - box.left) / box.width) * 2 - 1;
+    const y = 1 - ((clientY - box.top) / box.height) * 2;
+    if (Math.abs(x) > 1 || Math.abs(y) > 1) continue;
+    for (const g of r.seen) {
+      const i = hitIn(g.seen, g.placed, x, y);
+      // Groups are drawn in order, later ones over earlier: the last hit wins.
+      if (i >= 0) best = g.els[i];
+    }
+  }
+  return best;
 }
 
 function tick() {
@@ -107,9 +136,9 @@ function opacityIn(el: Element, host: Element) {
 /** The point on the ground that the isometric drawing shows at (x, y). */
 const ground = (x: number, y: number) => ({ u: (y / SIN + x / COS) / 2, v: (y / SIN - x / COS) / 2 });
 
-/** Where the pointer says the camera should be, for a region. */
+/** Where the pointer says the camera should be, for a region; inside [data-still], it stays at rest. */
 function aim(host: Element): Turn {
-  if (!pointer) return { yaw: 0, pitch: 0 };
+  if (!pointer || host.closest("[data-still]")) return { yaw: 0, pitch: 0 };
   const box = host.getBoundingClientRect();
   const across = (pointer.x - (box.left + box.width / 2)) / (window.innerWidth / 2);
   const down = (pointer.y - (box.top + box.height / 2)) / (window.innerHeight / 2);
@@ -175,7 +204,7 @@ function drawRegion(region: Region): boolean {
   region.turn = swinging ? turn : target;
 
   // Gather the groups, in the order they come.
-  const groups = new Map<string, { placed: Placed[]; floor: Slab | null; room: Rect | null }>();
+  const groups = new Map<string, { placed: Placed[]; els: Element[]; floor: Slab | null; room: Rect | null }>();
   /** The room a group keeps to on screen ([data-room], "x y width height" in its own units), in the svg's units. */
   const roomOf = (owner: SVGGraphicsElement | null): Rect | null => {
     const spec = owner?.getAttribute("data-room");
@@ -188,7 +217,7 @@ function drawRegion(region: Region): boolean {
     const owner = el.closest<SVGGraphicsElement>("[data-group]");
     const name = owner?.getAttribute("data-group") ?? "";
     let g = groups.get(name);
-    if (!g) groups.set(name, (g = { placed: [], floor: null, room: roomOf(owner) }));
+    if (!g) groups.set(name, (g = { placed: [], els: [], floor: null, room: roomOf(owner) }));
     return g;
   };
   for (const el of host.querySelectorAll<SVGGraphicsElement>("rect[data-piece], polygon[data-floor]")) {
@@ -232,17 +261,24 @@ function drawRegion(region: Region): boolean {
     }
     const marker = el.nextElementSibling;
     const wrapped = !!marker?.classList.contains("wrapper") && getComputedStyle(marker).display !== "none";
+    groupOf(el).els.push(el);
     groupOf(el).placed.push({ id, u: at.u, v: at.v, scale, wrapper: wrapped ? "show" : "hide", lift, spin, turn, opacity: opacity > 0.99 ? 1 : opacity });
   }
 
   canvasAtLeast(width, height);
   for (const g of groups.values()) {
     // See-through pieces last, so what is behind them is already drawn.
-    g.placed.sort((a, b) => (b.opacity ?? 1) - (a.opacity ?? 1));
+    const order = g.placed.map((_, i) => i).sort((a, b) => (g.placed[b].opacity ?? 1) - (g.placed[a].opacity ?? 1));
+    g.placed = order.map((i) => g.placed[i]);
+    g.els = order.map((i) => g.els[i]);
   }
   // The svg's own box, in its units: the room a group may move into to stay in sight.
   const inside: Rect = { x: -root.e / root.a, y: -root.f / root.d, width: cssW / root.a, height: cssH / root.d };
-  for (const g of groups.values()) drawGroup(g.placed, g.floor, view, { x: 0, y: 0, width, height }, region.turn, g.room ?? inside);
+  region.seen = [];
+  for (const g of groups.values()) {
+    const seen = drawGroup(g.placed, g.floor, view, { x: 0, y: 0, width, height }, region.turn, g.room ?? inside);
+    if (seen) region.seen.push({ seen, placed: g.placed, els: g.els });
+  }
 
   const source = sharedCanvas();
   const ctx = canvas.getContext("2d")!;
