@@ -11,7 +11,7 @@ export default function CountingRanges() {
   return (
     <Menu
       title={COUNTING_TITLE}
-      fact="Look at the table. How much chocolate is there?"
+      fact="Look at the table. How many are there?"
       back={{ href: "/", label: "Games" }}
       footnote={items.footnote}
     >

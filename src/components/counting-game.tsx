@@ -2,20 +2,25 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { checkGuess, COUNTING_TITLE, MAX_DIGITS } from "@/game/counting";
+import { checkGuess, MAX_DIGITS } from "@/game/counting";
 import { randomTarget, type Names, type Verdict } from "@/game/stocking";
 import { findRange, type RangeId } from "@/game/ranges";
-import { DEFAULT_ITEM_SET, type ItemSet } from "@/items";
+import type { ItemSet } from "@/items";
 import { PLACES } from "@/items/types";
 import { Cat, ConfettiShower, makeConfetti, type Confetti } from "./celebration";
+import { FinishSplash } from "./finish-splash";
+import { TurnBadge } from "./turn-badge";
+import { useSession } from "./use-session";
 import { TableScene } from "./table-scene";
 import "./game.css";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"] as const;
 
 /** The counting game in one number range: look at the table, then type how many. Random, so browser only. */
-export function CountingGame({ rangeId, items = DEFAULT_ITEM_SET }: { rangeId: RangeId; items?: ItemSet }) {
+export function CountingGame({ rangeId, items: chosen }: { rangeId: RangeId; items?: ItemSet }) {
   const range = findRange(rangeId)!;
+  const session = useSession(chosen);
+  const { items } = session;
   const names = useMemo(
     () => Object.fromEntries(PLACES.map((p) => [p, { one: items[p].name, many: items[p].plural }])) as Names,
     [items],
@@ -25,6 +30,7 @@ export function CountingGame({ rangeId, items = DEFAULT_ITEM_SET }: { rangeId: R
   const [typed, setTyped] = useState("");
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [confetti, setConfetti] = useState<Confetti | null>(null);
+  const [points, setPoints] = useState(0);
 
   const solved = verdict?.solved ?? false;
 
@@ -45,7 +51,12 @@ export function CountingGame({ rangeId, items = DEFAULT_ITEM_SET }: { rangeId: R
     if (solved) return;
     const result = checkGuess(target, typed === "" ? null : Number(typed), names);
     setVerdict(result);
-    if (result.solved) setConfetti(makeConfetti());
+    if (result.solved) {
+      setPoints(session.solve());
+      setConfetti(makeConfetti());
+    } else {
+      session.miss();
+    }
   }
 
   function newRound() {
@@ -55,13 +66,24 @@ export function CountingGame({ rangeId, items = DEFAULT_ITEM_SET }: { rangeId: R
     setVerdict(null);
   }
 
+  function next() {
+    if (session.lastTurn) return session.advance();
+    session.advance();
+    newRound();
+  }
+
+  function playAgain() {
+    session.restart();
+    newRound();
+  }
+
   // The keyboard works too: digits, Backspace, and Enter to check or go on.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (session.finished || e.ctrlKey || e.metaKey || e.altKey) return;
       if (/^[0-9]$/.test(e.key)) press(e.key);
       else if (e.key === "Backspace") erase();
-      else if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) (solved ? newRound : submit)();
+      else if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) (solved ? next : submit)();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -73,7 +95,8 @@ export function CountingGame({ rangeId, items = DEFAULT_ITEM_SET }: { rangeId: R
         <Link href="/counting/" className="back">
           {range.min} to {range.max}
         </Link>
-        <h1 className="title">{COUNTING_TITLE}</h1>
+        <h1 className="title">Count the {items.subject}</h1>
+        <TurnBadge turn={session.turn} score={session.score} />
       </header>
 
       <div className="board board-table">
@@ -83,7 +106,7 @@ export function CountingGame({ rangeId, items = DEFAULT_ITEM_SET }: { rangeId: R
       <div className="cheer">
         {solved && <Cat />}
         <p className={`message${solved ? " message-solved" : ""}`} role="status">
-          {solved ? `Meow! ${verdict?.message}` : (verdict?.message ?? "How many? Count the chocolate!")}
+          {solved ? `Meow! ${verdict?.message} +${points} ★` : (verdict?.message ?? `How many? Count the ${items.subject}!`)}
         </p>
       </div>
 
@@ -102,8 +125,8 @@ export function CountingGame({ rangeId, items = DEFAULT_ITEM_SET }: { rangeId: R
 
         <div className="actions">
           {solved ? (
-            <button type="button" className="primary" onClick={newRound}>
-              Next number
+            <button type="button" className="primary" onClick={next}>
+              {session.lastTurn ? "Finish" : "Next number"}
             </button>
           ) : (
             <>
@@ -118,7 +141,9 @@ export function CountingGame({ rangeId, items = DEFAULT_ITEM_SET }: { rangeId: R
         </div>
       </div>
 
-      {solved && confetti && <ConfettiShower pieces={confetti} />}
+      {solved && confetti && !session.finished && <ConfettiShower pieces={confetti} />}
+
+      {session.finished && <FinishSplash score={session.score} onAgain={playAgain} menuHref="/counting/" />}
     </main>
   );
 }

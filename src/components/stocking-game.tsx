@@ -15,11 +15,14 @@ import {
   type Verdict,
 } from "@/game/stocking";
 import { findRange, type RangeId } from "@/game/ranges";
-import { DEFAULT_ITEM_SET, type ItemSet } from "@/items";
+import type { ItemSet } from "@/items";
 import { PLACES, type Place } from "@/items/types";
 import { ArtView } from "./art";
 import { Cat, ConfettiShower, makeConfetti, type Confetti } from "./celebration";
 import { ArrivalFlight, type Arrival } from "./arrival";
+import { FinishSplash } from "./finish-splash";
+import { TurnBadge } from "./turn-badge";
+import { useSession } from "./use-session";
 import { AssemblyLayer, type Assembly } from "./assembly";
 import { TrayArea } from "./tray-area";
 import "./game.css";
@@ -38,8 +41,10 @@ type Drag = {
 };
 
 /** The stocking game in one number range. It picks a number at random, so it only runs in the browser. */
-export function StockingGame({ rangeId, items = DEFAULT_ITEM_SET }: { rangeId: RangeId; items?: ItemSet }) {
+export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; items?: ItemSet }) {
   const range = findRange(rangeId)!;
+  const session = useSession(chosen);
+  const { items } = session;
   const names = useMemo(
     () => Object.fromEntries(PLACES.map((p) => [p, { one: items[p].name, many: items[p].plural }])) as Names,
     [items],
@@ -76,16 +81,20 @@ export function StockingGame({ rangeId, items = DEFAULT_ITEM_SET }: { rangeId: R
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const trayRef = useRef<HTMLDivElement>(null);
-
-
   const [confetti, setConfetti] = useState<Confetti | null>(null);
+  const [points, setPoints] = useState(0);
 
   const solved = verdict?.solved ?? false;
 
   function checkAnswer() {
     const result = check(target, tray, names);
     setVerdict(result);
-    if (result.solved) setConfetti(makeConfetti());
+    if (result.solved) {
+      setPoints(session.solve());
+      setConfetti(makeConfetti());
+    } else {
+      session.miss();
+    }
   }
 
   function newRound() {
@@ -94,6 +103,17 @@ export function StockingGame({ rangeId, items = DEFAULT_ITEM_SET }: { rangeId: R
     setTarget(randomTarget(range, target));
     setTray(emptyTray());
     setVerdict(null);
+  }
+
+  function next() {
+    if (session.lastTurn) return session.advance();
+    session.advance();
+    newRound();
+  }
+
+  function playAgain() {
+    session.restart();
+    newRound();
   }
 
   /** Adds or takes away one piece. An added piece flies in from `from`, if given. */
@@ -218,6 +238,7 @@ export function StockingGame({ rangeId, items = DEFAULT_ITEM_SET }: { rangeId: R
           {range.min} to {range.max}
         </Link>
         <h1 className="title">{items.title}</h1>
+        <TurnBadge turn={session.turn} score={session.score} />
       </header>
 
       {/* Each digit sits above the column of pieces that it counts. */}
@@ -250,7 +271,7 @@ export function StockingGame({ rangeId, items = DEFAULT_ITEM_SET }: { rangeId: R
       <div className="cheer">
         {solved && <Cat />}
         <p className={`message${solved ? " message-solved" : ""}`} role="status">
-          {solved ? `Meow! ${verdict?.message}` : (verdict?.message ?? "Make this number! Drag or tap.")}
+          {solved ? `Meow! ${verdict?.message} +${points} ★` : (verdict?.message ?? "Make this number! Drag or tap.")}
         </p>
       </div>
 
@@ -277,8 +298,8 @@ export function StockingGame({ rangeId, items = DEFAULT_ITEM_SET }: { rangeId: R
 
         <div className="actions">
           {solved ? (
-            <button type="button" className="primary" onClick={newRound}>
-              Next number
+            <button type="button" className="primary" onClick={next}>
+              {session.lastTurn ? "Finish" : "Next number"}
             </button>
           ) : (
             <>
@@ -307,7 +328,9 @@ export function StockingGame({ rangeId, items = DEFAULT_ITEM_SET }: { rangeId: R
 
       {assembly && <AssemblyLayer assembly={assembly} onDone={land} />}
 
-      {solved && confetti && <ConfettiShower pieces={confetti} />}
+      {solved && confetti && !session.finished && <ConfettiShower pieces={confetti} />}
+
+      {session.finished && <FinishSplash score={session.score} onAgain={playAgain} menuHref="/stocking/" />}
 
       {drag?.moved && (
         <div className="ghost" style={{ left: drag.x, top: drag.y }}>

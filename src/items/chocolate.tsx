@@ -1,5 +1,6 @@
 import { assemble } from "./assemble";
 import type { ItemSet, PiecePosition } from "./types";
+import { COS, SIN, Block, Prism, isoBounds, floorGrid, onTop, point } from "./iso";
 
 // Flat shapes with no outlines, as the design system asks. It has no browns,
 // so the chocolate colours are our own.
@@ -8,23 +9,6 @@ const TOP = "#91512b";
 const LEFT = "#7b4122";
 const RIGHT = "#5e2f16";
 const ALMOND = "#dcc488"; // lot-sand
-
-/* Isometric projection. u runs down to the right, v down to the left, z up. */
-const COS = 0.866;
-const SIN = 0.5;
-const point = (u: number, v: number, z: number) => `${(u - v) * COS},${(u + v) * SIN - z}`;
-/** Lays flat drawing (x = u, y = v) on a horizontal surface at height z. */
-const onTop = (z: number) => `matrix(${COS} ${SIN} ${-COS} ${SIN} 0 ${-z})`;
-/** A block u by v, from height z0 up to z1. */
-function Block({ u, v, z0, z1, top, left, right }: { u: number; v: number; z0: number; z1: number; top: string; left: string; right: string }) {
-  return (
-    <>
-      <polygon points={`${point(0, v, z1)} ${point(u, v, z1)} ${point(u, v, z0)} ${point(0, v, z0)}`} fill={left} />
-      <polygon points={`${point(u, 0, z1)} ${point(u, v, z1)} ${point(u, v, z0)} ${point(u, 0, z0)}`} fill={right} />
-      <polygon points={`${point(0, 0, z1)} ${point(u, 0, z1)} ${point(u, v, z1)} ${point(0, v, z1)}`} fill={top} />
-    </>
-  );
-}
 
 const CELL = 32;
 
@@ -102,14 +86,6 @@ function BarStack({ count }: { count: number }) {
   );
 }
 
-/** The box around a shape drawn centred on the isometric origin. */
-const isoBounds = (u: number, v: number, height: number) => ({
-  x: -v * COS,
-  y: -height,
-  width: (u + v) * COS,
-  height: (u + v) * SIN + height,
-});
-
 const CHUNK = isoBounds(CELL, CELL, CHUNK_HEIGHT);
 /** The box around a bar, or a pile of bars, with room for the wrapper on top. */
 function wrappedBounds(bars: number) {
@@ -137,21 +113,6 @@ const SLEEVE_RIGHT = "#a51d35";
 const SLEEVE_LINE = "#7e1428";
 const BAND = "#ffd45c"; // horn
 const BAND_SHADE = "#d99a14"; // horn-stripe
-
-/**
- * A box from (u0, v0, z0) to (u1, v1, z1), showing its three visible faces.
- * Without `right`, its end at u1 is left open: for a thin wrapper, what it
- * wraps carries on out of that end.
- */
-function Prism({ u0, u1, v0, v1, z0, z1, top, left, right }: { u0: number; u1: number; v0: number; v1: number; z0: number; z1: number; top: string; left: string; right?: string }) {
-  return (
-    <>
-      <polygon points={`${point(u0, v1, z1)} ${point(u1, v1, z1)} ${point(u1, v1, z0)} ${point(u0, v1, z0)}`} fill={left} />
-      {right && <polygon points={`${point(u1, v0, z1)} ${point(u1, v1, z1)} ${point(u1, v1, z0)} ${point(u1, v0, z0)}`} fill={right} />}
-      <polygon points={`${point(u0, v0, z1)} ${point(u1, v0, z1)} ${point(u1, v1, z1)} ${point(u0, v1, z1)}`} fill={top} />
-    </>
-  );
-}
 
 function Wrapper() {
   // The foil hugs the chocolate; the sleeve hugs the foil. Both are thin, so
@@ -258,105 +219,6 @@ const BARS_IN_BOX: PiecePosition[] = Array.from({ length: 10 }, (_, i) => ({
   scale: 1,
 }));
 
-/* The tray's surface: a flat slab the pieces stand on. */
-const FLOOR_TOP = "#dcc488"; // lot-sand
-const FLOOR_LEFT = "#c4ab6e";
-const FLOOR_RIGHT = "#a98f55";
-const FLOOR_EDGE = 8; // how thick the slab looks
-const FLOOR_MARGIN = 12; // floor showing round the outside pieces
-const SHADOW = "#1b2a4e"; // ink
-
-/** How one kind of piece stands on the floor. */
-type Footing = {
-  size: { width: number; height: number };
-  /** Its art's top-left corner, from the point where its back corner meets the floor. */
-  offset: { x: number; y: number };
-  /** How much floor it covers: its length (u) and width (v). */
-  foot: { u: number; v: number };
-  /** How tall it stands, for the length of its shadow. */
-  height: number;
-};
-
-/**
- * A tidy grid on a flat surface. The first piece goes at the back; every next
- * one comes further forward. `across` pieces stand side by side, each next one
- * in front and to the left; the next row stands in front of that one, to the
- * right. An even gap keeps every piece apart. The area fits the surface for
- * nine pieces, the most a right answer needs; it grows if more come.
- */
-function floorGrid(across: number, piece: Footing, gap: number) {
-  const side = piece.foot.v + gap;
-  const back = piece.foot.u + gap;
-  const iso = (u: number, v: number, z = 0) => ({ x: (u - v) * COS, y: (u + v) * SIN - z });
-  const origin = (n: number) => ({ u: Math.floor(n / across) * back, v: (n % across) * side });
-
-  /** The surface's corners for `count` pieces, as [u0, u1, v0, v1]. */
-  const surface = (count: number) => {
-    const n = Math.max(count, 9);
-    const rows = Math.ceil(n / across);
-    const cols = Math.min(n, across);
-    return [-FLOOR_MARGIN, (rows - 1) * back + piece.foot.u + FLOOR_MARGIN, -FLOOR_MARGIN, (cols - 1) * side + piece.foot.v + FLOOR_MARGIN];
-  };
-
-  // The area holds the surface and nine pieces standing on it.
-  const [u0, u1, v0, v1] = surface(9);
-  const corners = [iso(u0, v0), iso(u1, v0, -FLOOR_EDGE), iso(u1, v1, -FLOOR_EDGE), iso(u0, v1, -FLOOR_EDGE)];
-  const tops = Array.from({ length: 9 }, (_, n) => {
-    const o = origin(n);
-    const at = iso(o.u, o.v);
-    return { x: at.x + piece.offset.x, y: at.y + piece.offset.y };
-  });
-  const left = Math.min(...corners.map((c) => c.x), ...tops.map((t) => t.x));
-  const top = Math.min(...corners.map((c) => c.y), ...tops.map((t) => t.y));
-  const right = Math.max(...corners.map((c) => c.x), ...tops.map((t) => t.x + piece.size.width));
-  const bottom = Math.max(...corners.map((c) => c.y), ...tops.map((t) => t.y + piece.size.height));
-  const pt = (u: number, v: number, z = 0) => {
-    const { x, y } = iso(u, v, z);
-    return `${x - left},${y - top}`;
-  };
-
-  return {
-    area: { width: right - left, height: bottom - top },
-    position: (n: number) => {
-      const o = origin(n);
-      const at = iso(o.u, o.v);
-      return { x: at.x + piece.offset.x - left, y: at.y + piece.offset.y - top };
-    },
-    /** The surface, and a short hard shadow beside each piece standing on it. */
-    floor: (count: number, hidden: readonly number[]) => {
-      const [a0, a1, b0, b1] = surface(count);
-      const reach = Math.min(30, Math.max(4, piece.height * 0.35)); // light from the top left
-      return (
-        <>
-          <polygon points={`${pt(a0, b1)} ${pt(a1, b1)} ${pt(a1, b1, -FLOOR_EDGE)} ${pt(a0, b1, -FLOOR_EDGE)}`} fill={FLOOR_LEFT} />
-          <polygon points={`${pt(a1, b0)} ${pt(a1, b1)} ${pt(a1, b1, -FLOOR_EDGE)} ${pt(a1, b0, -FLOOR_EDGE)}`} fill={FLOOR_RIGHT} />
-          <polygon points={`${pt(a0, b0)} ${pt(a1, b0)} ${pt(a1, b1)} ${pt(a0, b1)}`} fill={FLOOR_TOP} />
-          {Array.from({ length: count }, (_, n) => n)
-            .filter((n) => !hidden.includes(n))
-            .map((n) => {
-              const { u, v } = origin(n);
-              // Shadows stay on the surface.
-              const s0 = Math.min(u + reach, a1);
-              const s1 = Math.min(u + piece.foot.u + reach, a1);
-              return <polygon key={n} points={`${pt(s0, v)} ${pt(s1, v)} ${pt(s1, v + piece.foot.v)} ${pt(s0, v + piece.foot.v)}`} fill={SHADOW} opacity="0.18" />;
-            })}
-        </>
-      );
-    },
-  };
-}
-
-/**
- * A piece's hard shadow on a flat surface, in the box of its art: the ground it
- * covers (u by v), stretched towards the front right as if lit from the top left.
- * Most of it is hidden behind the piece, so the piece looks to stand on the surface.
- */
-function groundShadow(bounds: { x: number; y: number }, scale: number, u: number, v: number, height: number) {
-  const reach = Math.min(30, Math.max(4, height * scale * 0.35)) / scale;
-  const at = (a: number, b: number) => `${((a - b) * COS - bounds.x) * scale},${((a + b) * SIN - bounds.y) * scale}`;
-  return <polygon className="table-shadow" points={`${at(0, 0)} ${at(u + reach, 0)} ${at(u + reach, v)} ${at(0, v)}`} />;
-}
-
 const CHUNKS = floorGrid(5,{ size: CHUNK, offset: CHUNK, foot: { u: CELL, v: CELL }, height: CHUNK_HEIGHT }, 10);
 const BAR_FOOT = { u: 5 * CELL * BAR_SCALE, v: 2 * CELL * BAR_SCALE };
 const BARS = floorGrid(5, { size: BAR_SIZE, offset: { x: BAR.x * BAR_SCALE, y: BAR.y * BAR_SCALE }, foot: BAR_FOOT, height: BAR_HEIGHT * BAR_SCALE }, 8);
@@ -364,6 +226,8 @@ const BARS = floorGrid(5, { size: BAR_SIZE, offset: { x: BAR.x * BAR_SCALE, y: B
 const BOXES = floorGrid(3, { size: BOX_SIZE, offset: { x: BOX.x * BAR_SCALE, y: BOX.y * BAR_SCALE }, foot: BAR_FOOT, height: (9 * LAYER + BAR_HEIGHT) * BAR_SCALE }, 36);
 
 export const chocolate: ItemSet = {
+  id: "chocolate",
+  subject: "chocolate",
   title: "Chocolate Count",
   footnote: "*Do not lick the screen. It is not that kind of chocolate.",
   ones: {
@@ -373,7 +237,6 @@ export const chocolate: ItemSet = {
     description: "A chunk is the smallest piece.",
     positionFn: CHUNKS.position,
     size: CHUNK,
-    shadow: groundShadow(CHUNK, 1, CELL, CELL, CHUNK_HEIGHT),
     area: CHUNKS.area,
     floor: CHUNKS.floor,
   },
@@ -384,7 +247,6 @@ export const chocolate: ItemSet = {
     description: "A bar snaps into 10 chunks.",
     positionFn: BARS.position,
     size: BAR_SIZE,
-    shadow: groundShadow(BAR, BAR_SCALE, 5 * CELL, 2 * CELL, BAR_HEIGHT),
     area: BARS.area,
     floor: BARS.floor,
     zoom: true,
@@ -398,7 +260,6 @@ export const chocolate: ItemSet = {
     description: "A box is 10 bars, stacked up.",
     positionFn: BOXES.position,
     size: BOX_SIZE,
-    shadow: groundShadow(BOX, BAR_SCALE, 5 * CELL, 2 * CELL, 9 * LAYER + BAR_HEIGHT),
     area: BOXES.area,
     floor: BOXES.floor,
     zoom: true,

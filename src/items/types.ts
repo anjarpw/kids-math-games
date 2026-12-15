@@ -78,11 +78,6 @@ export type ArtConfig = {
    * Gets how many pieces there are, and which are not drawn yet.
    */
   floor?: (count: number, hidden: readonly number[]) => ReactNode;
-  /**
-   * The piece's shadow on a flat surface, in the same box as the art. It starts
-   * at the piece's base, so the piece stands in it rather than floating above it.
-   */
-  shadow?: ReactNode;
   /** Grow the piece on mouse hover, to make what is inside countable. */
   zoom?: boolean;
   /**
@@ -102,6 +97,10 @@ export type ArtConfig = {
 
 /** Everything the games need to know about one kind of thing to count. */
 export type ItemSet = Record<Place, ArtConfig> & {
+  /** Short name used in the address, as in ?items=egg. */
+  id: string;
+  /** What the player counts, lower case: "Count the eggs". */
+  subject: string;
   title: string;
   /** A joke for the first screen, ending with an asterisk note. */
   footnote?: string;
