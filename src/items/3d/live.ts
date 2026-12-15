@@ -16,9 +16,17 @@ import { canvasAtLeast, drawGroup, sharedCanvas, type Placed, type Slab, type Tu
  * [data-group] element (or the whole svg); the camera aims at its middle.
  */
 
-/** How far the camera swings, at most, in radians: round the group, and up or down. */
-const MAX_YAW = (35 * Math.PI) / 180;
-const MAX_PITCH = (15 * Math.PI) / 180;
+const DEGREES = Math.PI / 180;
+/** How far the camera swings round the group, at most, either way. */
+const MAX_YAW = 35 * DEGREES;
+/**
+ * How high the camera may look down from, above the ground: no lower than
+ * LOWEST, with the pointer at the bottom, and no higher than HIGHEST, with it
+ * at the top. At rest it is at the isometric angle, about 35°.
+ */
+const LOWEST = 28 * DEGREES;
+const HIGHEST = 42 * DEGREES;
+const ISOMETRIC = Math.asin(1 / Math.sqrt(3));
 /** How quickly the camera catches up with the pointer, each frame. */
 const EASE = 0.15;
 
@@ -76,9 +84,11 @@ function tick() {
   let again = false;
   for (const r of regions) {
     // CSS animations inside the svg, such as a piece growing under the mouse, move pieces without telling anyone.
-    if (!r.dirty && !r.svg.getAnimations({ subtree: true }).length) continue;
+    const moving = r.svg.getAnimations({ subtree: true }).length > 0;
+    if (!r.dirty && !moving) continue;
     r.dirty = drawRegion(r);
-    again ||= r.dirty;
+    // Keep drawing while anything moves: each frame of a transition is a new place.
+    again ||= r.dirty || moving;
   }
   if (again) schedule();
 }
@@ -100,7 +110,8 @@ function aim(svg: SVGSVGElement): Turn {
   const across = (pointer.x - (box.left + box.width / 2)) / (window.innerWidth / 2);
   const down = (pointer.y - (box.top + box.height / 2)) / (window.innerHeight / 2);
   const clamp = (n: number) => Math.max(-1, Math.min(1, n));
-  return { yaw: MAX_YAW * clamp(across), pitch: -MAX_PITCH * clamp(down) };
+  const up = -clamp(down);
+  return { yaw: MAX_YAW * clamp(across), pitch: up * (up > 0 ? HIGHEST - ISOMETRIC : ISOMETRIC - LOWEST) };
 }
 
 /** Draws every group in the region. Says whether the camera is still swinging, so it must be drawn again. */
@@ -143,7 +154,8 @@ function drawRegion(region: Region): boolean {
   };
   for (const el of svg.querySelectorAll<SVGGraphicsElement>("rect[data-piece], polygon[data-floor]")) {
     const ctm = el.getCTM();
-    if (!ctm || opacityIn(el, svg) < 0.01) continue;
+    const opacity = ctm ? opacityIn(el, svg) : 0;
+    if (!ctm || opacity < 0.01) continue;
     // From the element's own units to the svg's.
     const m = toUnits.multiply(ctm);
     if (el instanceof SVGPolygonElement) {
@@ -161,13 +173,19 @@ function drawRegion(region: Region): boolean {
     const scale = Number(el.dataset.scale) * m.a;
     // The placeholder's corner is the picture's corner: back to the model's own origin, on the ground.
     const r = modelRect(id);
-    const at = ground(m.e - r.x * scale, m.f - r.y * scale);
+    // Raised (by the CSS property --lift, in the svg's units), it stands on top of something, not further back.
+    const lift = parseFloat(getComputedStyle(el).getPropertyValue("--lift")) || 0;
+    const at = ground(m.e - r.x * scale, m.f - r.y * scale + lift);
     const marker = el.nextElementSibling;
     const wrapped = !!marker?.classList.contains("wrapper") && getComputedStyle(marker).display !== "none";
-    groupOf(el).placed.push({ id, u: at.u, v: at.v, scale, wrapper: wrapped ? "show" : "hide" });
+    groupOf(el).placed.push({ id, u: at.u, v: at.v, scale, wrapper: wrapped ? "show" : "hide", lift, opacity: opacity > 0.99 ? 1 : opacity });
   }
 
   canvasAtLeast(width, height);
+  for (const g of groups.values()) {
+    // See-through pieces last, so what is behind them is already drawn.
+    g.placed.sort((a, b) => (b.opacity ?? 1) - (a.opacity ?? 1));
+  }
   for (const g of groups.values()) drawGroup(g.placed, g.floor, view, { x: 0, y: 0, width, height }, region.turn);
 
   const source = sharedCanvas();

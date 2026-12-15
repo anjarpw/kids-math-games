@@ -43,7 +43,7 @@ export function crateSet(meta: CrateMeta, kit: CrateKit3D): ItemSet {
   const THINGS_IN_TRAY: PiecePosition[] = tray.slots
     .map((s) => {
       const p = pos(s.u, s.v, TH);
-      return { x: (p.x + R.x - T.x) * S, y: (p.y + R.y - T.y) * S, scale: S };
+      return { x: (p.x + R.x - T.x) * S, y: (p.y + R.y - T.y) * S, scale: S, lift: TH * S };
     })
     .sort(byScreen);
   const cells = Array.from({ length: stack.cols }, (_, c) => Array.from({ length: stack.layers }, (_, l) => ({ c, l }))).flat();
@@ -52,6 +52,7 @@ export function crateSet(meta: CrateMeta, kit: CrateKit3D): ItemSet {
       x: (T.x - c * V * COS - K.x) * S,
       y: (T.y + c * V * SIN - l * stack.layer - K.y) * S,
       scale: 1,
+      lift: l * stack.layer * S,
     }))
     .sort(byScreen);
 

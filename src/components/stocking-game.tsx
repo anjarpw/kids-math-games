@@ -18,6 +18,7 @@ import { findRange, type RangeId } from "@/game/ranges";
 import type { ItemSet } from "@/items";
 import { PLACES, type Place } from "@/items/types";
 import { ArtView } from "./art";
+import { SMALLER } from "./breakdown";
 import { Cat, ConfettiShower, makeConfetti, type Confetti } from "./celebration";
 import { ArrivalFlight, type Arrival } from "./arrival";
 import { FinishSplash } from "./finish-splash";
@@ -25,6 +26,7 @@ import { TurnBadge } from "./turn-badge";
 import { useSession } from "./use-session";
 import { AssemblyLayer, type Assembly } from "./assembly";
 import { TrayArea } from "./tray-area";
+import { NumberParts } from "./number-parts";
 import "./game.css";
 
 type Source = "shelf" | "tray";
@@ -241,16 +243,12 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
         <TurnBadge turn={session.turn} score={session.score} />
       </header>
 
-      {/* Each digit sits above the column of pieces that it counts. */}
-      <div className="board" style={{ gridTemplateColumns: columns }}>
+      {/* What the number means: its parts on top, and under each column how many pieces make that part. */}
+      <div className="board board-stock" style={{ gridTemplateColumns: columns }}>
         <p className="sr-only" aria-live="polite">
           Make {target}
         </p>
-        {range.places.map((place) => (
-          <span key={place} className={`digit digit-${place}`} aria-hidden="true">
-            {digits[place]}
-          </span>
-        ))}
+        <NumberParts target={target} places={range.places} />
         <div
           ref={trayRef}
           className={`tray${drag?.from === "shelf" && drag.moved ? " tray-ready" : ""}${solved ? " tray-solved" : ""}`}
@@ -266,6 +264,12 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
               </div>
           ))}
         </div>
+        {range.places.map((place, i) => (
+          <span key={place} className={`place-count${digits[place] === 0 ? " place-count-none" : ""}`} aria-hidden="true">
+            {i > 0 && <span className="definition-sign">+ </span>}
+            {countLabel(names, place, digits[place])}
+          </span>
+        ))}
       </div>
 
       <div className="cheer">
@@ -287,7 +291,7 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
                 title={items[place].description}
                 {...draggable(place, "shelf")}
               >
-                <ArtView item={items[place]} className={`art-${place}`} />
+                <ArtView item={items[place]} part={SMALLER[place] ? items[SMALLER[place]] : undefined} className={`art-${place}`} />
                 <span>
                   {names[place].one} = {VALUE[place]}
                 </span>

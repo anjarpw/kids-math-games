@@ -14,6 +14,8 @@ export type PiecePosition = {
   y: number;
   /** How big the smaller piece's art is drawn inside the bigger one: 1 is its own size. */
   scale: number;
+  /** How high it stands above the bigger piece's floor, as in a stack, in the bigger piece's art units. */
+  lift?: number;
 };
 
 /** One of the ten smaller pieces in an animation, drawn on its own over the page. */

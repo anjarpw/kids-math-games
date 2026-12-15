@@ -45,6 +45,7 @@ const BARS_IN_BOX: PiecePosition[] = Array.from({ length: 10 }, (_, i) => ({
   x: (BAR.x - BOX.x) * BAR_SCALE,
   y: (BAR.y - i * LAYER - BOX.y) * BAR_SCALE,
   scale: 1,
+  lift: i * LAYER * BAR_SCALE,
 }));
 
 const CHUNKS = floorGrid(5, { size: CHUNK_SIZE, offset: CHUNK, foot: { u: CELL, v: CELL }, height: CHUNK_HEIGHT }, 10);

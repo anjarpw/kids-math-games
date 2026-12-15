@@ -27,6 +27,11 @@ export type CrateKit3D = {
     build: (open: boolean) => Object3D;
     /** Shut, it hides its things: leave them out. */
     hidesWhenShut?: boolean;
+    /**
+     * It builds its things itself, in its own way (lying down, say), rather
+     * than standing them on its slots. The slots still say where each one is.
+     */
+    holdsOwn?: boolean;
   };
   stack: {
     cols: number;
@@ -44,7 +49,7 @@ export type CrateKit3D = {
 export function crateModels(kit: CrateKit3D) {
   const { thing, tray, stack } = kit;
   const fullTray = (open: boolean) =>
-    group(tray.build(open), ...(open || !tray.hidesWhenShut ? tray.slots.map((s) => at(thing.build(s.rot), s.u, s.v, tray.rim)) : []));
+    group(tray.build(open), ...(!tray.holdsOwn && (open || !tray.hidesWhenShut) ? tray.slots.map((s) => at(thing.build(s.rot), s.u, s.v, tray.rim)) : []));
   const topZ = (stack.layers - 1) * stack.layer + stack.trayHeight;
   return {
     ones: () => thing.build(),

@@ -5,6 +5,8 @@ import { isoRect, type Rect } from "./core";
 import { donutModels } from "./donut";
 import { eggModels } from "./egg";
 import { milkModels } from "./milk";
+import { sausageModels } from "./sausage";
+import { sushiModels } from "./sushi";
 
 type Models = { ones: () => Object3D; tens: () => Object3D; hundreds: () => Object3D };
 const SETS: Record<string, Models> = {
@@ -13,6 +15,8 @@ const SETS: Record<string, Models> = {
   donut: donutModels,
   milk: milkModels,
   candy: candyModels,
+  sushi: sushiModels,
+  sausage: sausageModels,
 };
 
 /** Builds the model named "set/place", such as "egg/tens". */

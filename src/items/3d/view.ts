@@ -126,6 +126,19 @@ let scene: Scene | null = null;
 const camera = new PerspectiveCamera();
 const depthOnly = new MeshBasicMaterial({ colorWrite: false });
 
+/** See-through copies of the materials, for pieces fading in or out. */
+const faded = new Map<Material, Material>();
+function fade(material: Material, opacity: number): Material {
+  let f = faded.get(material);
+  if (!f) {
+    f = material.clone();
+    f.transparent = true;
+    faded.set(material, f);
+  }
+  f.opacity = material.opacity * opacity;
+  return f;
+}
+
 /** The shared renderer, its canvas at least `width` by `height` pixels. */
 export function canvasAtLeast(width: number, height: number) {
   if (!renderer) {
@@ -152,7 +165,17 @@ export function canvasAtLeast(width: number, height: number) {
 export const sharedCanvas = () => renderer!.domElement;
 
 /** One piece in a group: where it stands on the ground, how big, and what of its packaging shows. */
-export type Placed = { id: string; u: number; v: number; scale: number; wrapper: WrapperMode };
+export type Placed = {
+  id: string;
+  u: number;
+  v: number;
+  scale: number;
+  wrapper: WrapperMode;
+  /** How high above the ground it stands, as on top of others in a stack. */
+  lift?: number;
+  /** Less than 1 while it fades in or out. */
+  opacity?: number;
+};
 /** The surface a group stands on: a slab from (u0, v0) to (u1, v1), its top at the ground. */
 export type Slab = { u0: number; u1: number; v0: number; v1: number; edge: number };
 
@@ -177,7 +200,7 @@ export function drawGroup(placed: Placed[], floor: Slab | null, frame: Rect, box
     const b = r.bounds.clone();
     b.min.multiplyScalar(p.scale);
     b.max.multiplyScalar(p.scale);
-    all.union(b.translate(new Vector3(p.u, 0, p.v)));
+    all.union(b.translate(new Vector3(p.u, p.lift ?? 0, p.v)));
     return r;
   });
   if (floor) all.union(new Box3(new Vector3(floor.u0, -floor.edge, floor.v0), new Vector3(floor.u1, 0, floor.v1)));
@@ -219,11 +242,12 @@ export function drawGroup(placed: Placed[], floor: Slab | null, frame: Rect, box
   // One piece at a time; the depth buffer keeps them in front of and behind each other.
   placed.forEach((p, i) => {
     const r = ready[i];
-    r.holder.position.set(p.u, 0, p.v);
+    r.holder.position.set(p.u, p.lift ?? 0, p.v);
+    const opacity = p.opacity ?? 1;
     r.holder.scale.setScalar(p.scale);
     for (const part of r.parts) {
       part.mesh.visible = !(part.wrapper && p.wrapper === "hide");
-      part.mesh.material = p.wrapper === "only" && !part.wrapper ? depthOnly : part.material;
+      part.mesh.material = p.wrapper === "only" && !part.wrapper ? depthOnly : opacity < 1 ? fade(part.material, opacity) : part.material;
     }
     s.add(r.holder);
     gl.render(s, camera);

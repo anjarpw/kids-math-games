@@ -3,9 +3,11 @@ import { chocolate } from "./chocolate";
 import { donut } from "./donut";
 import { egg } from "./egg";
 import { milk } from "./milk";
+import { sausage } from "./sausage";
+import { sushi } from "./sushi";
 import type { ItemSet } from "./types";
 
-export const ITEM_SETS: readonly ItemSet[] = [chocolate, egg, donut, milk, candy];
+export const ITEM_SETS: readonly ItemSet[] = [chocolate, egg, donut, milk, candy, sushi, sausage];
 export const DEFAULT_ITEM_SET = chocolate;
 export type { ItemSet } from "./types";
 

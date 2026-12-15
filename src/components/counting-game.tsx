@@ -12,6 +12,7 @@ import { FinishSplash } from "./finish-splash";
 import { TurnBadge } from "./turn-badge";
 import { useSession } from "./use-session";
 import { TableScene } from "./table-scene";
+import { NumberParts, PieceCounts } from "./number-parts";
 import "./game.css";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"] as const;
@@ -115,13 +116,21 @@ export function CountingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
           {typed || "?"}
         </output>
 
-        <div className="keypad">
-          {KEYS.map((k) => (
-            <button key={k} type="button" className="key" disabled={solved} onClick={() => press(k)}>
-              {k}
-            </button>
-          ))}
-        </div>
+        {solved ? (
+          // Right: what the number is made of, in place of the keys.
+          <div className="solved-parts">
+            <NumberParts target={target} places={range.places} />
+            <PieceCounts items={items} target={target} places={range.places} />
+          </div>
+        ) : (
+          <div className="keypad">
+            {KEYS.map((k) => (
+              <button key={k} type="button" className="key" onClick={() => press(k)}>
+                {k}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="actions">
           {solved ? (

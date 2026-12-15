@@ -33,6 +33,8 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  /* Exactly the screen: the 3D canvases reach past their boxes, but never make the page scroll or zoom out. */
+  overflow: clip;
 }
 
 .game button {
@@ -98,10 +100,32 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 /* Play screen */
 .play { gap: var(--space-10); }
 .play header { display: grid; grid-template-columns: 8rem 1fr 8rem; align-items: center; }
+/* A narrow phone: the title gets a row of its own under the range and the score. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .play header { grid-template-columns: auto 1fr; row-gap: var(--space-6); }
+  .play header .title { grid-row: 2; grid-column: 1 / -1; font-size: clamp(2rem, 11vw, 3.25rem); }
+  .play header .turn { justify-self: end; }
+}
 .game .back { justify-self: start; white-space: nowrap; min-height: 2.75rem; padding: 0 var(--space-16); border-radius: var(--radius-chip); font-size: 17px; }
 
 .board { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); column-gap: var(--space-10); }
-.digit { text-align: center; font-size: clamp(3.5rem, 11dvh, 90px); line-height: 1; padding-bottom: var(--space-4); }
+/* The zeros that show what a digit is worth: small and pale, only a hint. */
+.digit-zeros { font-size: 0.45em; color: var(--title); opacity: 0.55; margin-left: 0.04em; }
+/* Stocking: the number's parts above the tray (700 + 80 + 4 = 784), and under each column how many pieces. */
+.board-stock { grid-template-rows: auto minmax(0, 1fr) auto; }
+.definition { grid-column: 1 / -1; text-align: center; font-size: min(max(1.75rem, 8dvh), 72px, 8.5vw); font-weight: 900; line-height: 1; padding-bottom: var(--space-6); white-space: nowrap; }
+.definition-sign { color: var(--title); opacity: 0.7; }
+.definition-total { color: var(--title); }
+.place-count { text-align: center; font-size: min(clamp(15px, 2.6dvh, 20px), 3.8vw); font-weight: 800; padding-top: var(--space-6); white-space: nowrap; }
+.place-count-none { opacity: 0.45; }
+/* Counting, answered right: the number's parts, and the same in pieces, where the keys were. */
+.solved-parts { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-6); min-height: calc(6rem + var(--space-6)); padding: var(--space-10); border-radius: var(--radius-chip); background: var(--surface); box-shadow: 0 0 0 6px #ffe27a; animation: fade-in 0.3s ease-out; }
+.solved-parts .definition { font-size: min(clamp(1.75rem, 5.5dvh, 48px), 8vw); padding: 0; }
+.piece-counts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-6) var(--space-14); font-size: min(26px, 6vw); font-weight: 900; }
+.piece-count { display: inline-flex; align-items: center; gap: var(--space-6); }
+.piece-count .definition-sign { margin-right: var(--space-10); }
+/* The pieces keep their sizes to each other: a chunk is smaller than a box. */
+.piece-count .art { --base: clamp(2.75rem, 8dvh, 4rem); width: calc(var(--base) * var(--w)); height: calc(var(--base) * var(--h)); }
 
 .tray {
   grid-column: 1 / -1;
@@ -126,17 +150,29 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .tray-solved .area { animation: hop 0.5s ease-out; transform-origin: bottom; }
 @keyframes hop { 40% { transform: translateY(-10px); } }
 
-/* The cat that cheers a right answer, beside the speech bubble. */
-.cheer { position: relative; display: flex; justify-content: center; align-items: flex-end; }
+/* The cat that cheers a right answer: big, in a box of its own, saying the message in a speech balloon. */
+.cheer { position: relative; display: flex; justify-content: center; align-items: center; gap: var(--space-16); }
 .cat {
-  position: absolute;
-  bottom: -4px;
-  right: calc(50% + min(42%, 15rem));
-  width: 6.5rem;
+  flex: none;
+  width: clamp(5.5rem, 15dvh, 9.5rem);
   pointer-events: none;
-  animation: pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  animation: peek 0.6s cubic-bezier(0.3, 1.4, 0.5, 1) both;
   transform-origin: bottom center;
 }
+@keyframes peek { from { translate: -40% 30%; scale: 0.3; rotate: -20deg; } }
+/* The balloon's tail points at the cat. */
+.message-solved { position: relative; box-shadow: 0 0 0 4px #ffe27a; animation: pop 0.35s 0.25s cubic-bezier(0.3, 1.6, 0.5, 1) both; transform-origin: left center; }
+.message-solved::before,
+.message-solved::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  clip-path: polygon(100% 0, 0 55%, 100% 100%);
+}
+/* A yellow edge, then the white tail over it. */
+.message-solved::before { left: -24px; width: 30px; height: 30px; background: #ffe27a; }
+.message-solved::after { left: -16px; width: 22px; height: 20px; background: var(--surface); }
 .cat-paw { animation: wave 0.6s ease-in-out 0.4s 3 alternate; transform-origin: 84px 80px; }
 @keyframes pop { from { scale: 0; } }
 @keyframes wave { to { rotate: 18deg; } }
@@ -193,7 +229,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   width: min(100%, 30rem);
   text-align: center;
 }
-.splash .cat { position: static; width: min(14rem, 32dvh); }
+.splash .cat { position: static; width: min(14rem, 32dvh); rotate: none; transform-origin: bottom center; animation: pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
 .splash .cat-paw { animation-iteration-count: infinite; }
 .splash .title { font-size: clamp(3rem, 12dvh, 96px); }
 .splash-praise { font-size: 24px; font-weight: 700; color: var(--bubble-ink); text-wrap: balance; }
@@ -307,6 +343,22 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .table-key-panel { fill: var(--ground); }
 .table-key-label { fill: var(--ink); font-weight: 800; }
 
+/* Addition: two numbers written one above the other, each beside a basket of its pieces. */
+@property --lift { syntax: "<number>"; inherits: true; initial-value: 0; }
+.board-sum { display: flex; min-height: 0; }
+.sum-scene { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
+.sum-number { fill: var(--ink); font-weight: 900; font-variant-numeric: tabular-nums; }
+.sum-answer { fill: var(--title); }
+.sum-blank { fill: var(--title-shadow); }
+.sum-line { stroke: var(--ink); }
+/* The pieces glide into one basket; groups of ten fade into the bigger piece and back. */
+.sum-piece { transition: transform 0.9s ease-in-out, --lift 0.9s ease-in-out, opacity 0.35s ease-in-out; }
+/* A legend's piece and the ten it is made of, taking turns. */
+.breakdown-piece { transition: opacity 1s ease-in-out; }
+/* A yellow light behind what is carried: it comes on once the pieces are together. */
+.carry-glow { opacity: 0; transition: opacity 0.3s; }
+.carry-glow-on { opacity: 1; transition: opacity 0.6s 0.7s; }
+
 /* The number typed so far, and the keys to type it with. */
 .answer {
   align-self: center;
@@ -356,6 +408,10 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   .grow,
   .cat,
   .cat-paw,
+  .message-solved,
   .splash { animation: none; }
   .confetti { display: none; }
+  .sum-piece,
+  .breakdown-piece,
+  .carry-glow { transition: none; }
 }

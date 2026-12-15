@@ -2,6 +2,6 @@
 export const GAMES = [
   { id: "stocking", name: "Stocking", description: "See a number, make it with chocolate.", href: "/stocking/" },
   { id: "counting", name: "Counting", description: "See the chocolate, write the number.", href: "/counting/" },
-  { id: "addition", name: "Addition", description: "Put two numbers together." },
+  { id: "addition", name: "Addition", description: "Two baskets of chocolate. How many in all?", href: "/addition/" },
   { id: "balance", name: "Balance Weight", description: "Find the difference that makes it balance." },
 ] as const satisfies readonly { id: string; name: string; description: string; href?: string }[];
