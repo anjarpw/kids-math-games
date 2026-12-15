@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useRef, useState, type PointerEvent } from "react";
+import { GameNav } from "./game-nav";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import {
   check,
   countLabel,
@@ -19,13 +19,14 @@ import type { ItemSet } from "@/items";
 import { PLACES, type Place } from "@/items/types";
 import { ArtView } from "./art";
 import { SMALLER } from "./breakdown";
-import { Cat, ConfettiShower, makeConfetti, type Confetti } from "./celebration";
+import { SolvedSplash } from "./cheer-splash";
 import { ArrivalFlight, type Arrival } from "./arrival";
 import { FinishSplash } from "./finish-splash";
 import { TurnBadge } from "./turn-badge";
 import { useSession } from "./use-session";
 import { AssemblyLayer, type Assembly } from "./assembly";
-import { TrayArea } from "./tray-area";
+import { spread, TrayArea } from "./tray-area";
+import { LiveWorld } from "@/items/3d/piece-image";
 import { NumberParts } from "./number-parts";
 import "./game.css";
 
@@ -41,6 +42,9 @@ type Drag = {
   moved: boolean;
   button: Element;
 };
+
+/** The narrowest a column gets, so the counts under the columns do not run into each other (px). */
+const MIN_COLUMN = 110;
 
 /** The stocking game in one number range. It picks a number at random, so it only runs in the browser. */
 export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; items?: ItemSet }) {
@@ -83,7 +87,25 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const trayRef = useRef<HTMLDivElement>(null);
-  const [confetti, setConfetti] = useState<Confetti | null>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  // The room the tray has for the pieces: the board's width, and the height inside a column.
+  const [fit, setFit] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    const board = boardRef.current!;
+    const tray = trayRef.current!;
+    const measure = () => {
+      const b = getComputedStyle(board);
+      const gaps = 4 * (parseFloat(b.columnGap) || 0);
+      const column = tray.querySelector(".column");
+      const c = column && getComputedStyle(column);
+      const pad = c ? parseFloat(c.paddingTop) + parseFloat(c.paddingBottom) : 0;
+      setFit({ width: board.clientWidth - parseFloat(b.paddingLeft) - parseFloat(b.paddingRight) - gaps, height: tray.clientHeight - pad });
+    };
+    const watch = new ResizeObserver(measure);
+    watch.observe(board);
+    watch.observe(tray);
+    return () => watch.disconnect();
+  }, []);
   const [points, setPoints] = useState(0);
 
   const solved = verdict?.solved ?? false;
@@ -93,7 +115,6 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
     setVerdict(result);
     if (result.solved) {
       setPoints(session.solve());
-      setConfetti(makeConfetti());
     } else {
       session.miss();
     }
@@ -101,7 +122,6 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
 
   function newRound() {
     stopRegrouping();
-    setConfetti(null);
     setTarget(randomTarget(range, target));
     setTray(emptyTray());
     setVerdict(null);
@@ -231,41 +251,49 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
   }
 
   const digits = split(target);
-  const columns = range.places.map((p) => `minmax(0, ${items[p].area.width}fr)`).join(" ");
+  // Each kind's column is as wide as its pieces, at one scale for all, and the three stand together in the middle.
+  const scale = fit && Math.min(fit.height / Math.max(...range.places.map((p) => items[p].area.height)), fit.width / range.places.reduce((sum, p) => sum + items[p].area.width, 0));
+  const columns = scale
+    ? `minmax(0, 1fr) ${range.places.map((p) => `${Math.round(Math.max(MIN_COLUMN, spread(items[p], tray[p]) * scale))}px`).join(" ")} minmax(0, 1fr)`
+    : `0 ${range.places.map((p) => `minmax(0, ${items[p].area.width}fr)`).join(" ")} 0`;
 
   return (
     <main className="game play">
       <header>
-        <Link href="/stocking/" className="back">
-          {range.min} to {range.max}
-        </Link>
-        <h1 className="title">{items.title}</h1>
-        <TurnBadge turn={session.turn} score={session.score} />
+        <GameNav game="stocking" />
+        <h1 className="title">Stock the {items.subject}</h1>
+        <TurnBadge turn={session.turn} score={session.score} level={`${range.min} to ${range.max}`} />
       </header>
 
       {/* What the number means: its parts on top, and under each column how many pieces make that part. */}
-      <div className="board board-stock" style={{ gridTemplateColumns: columns }}>
+      <div ref={boardRef} className="board board-stock" style={{ gridTemplateColumns: columns }}>
         <p className="sr-only" aria-live="polite">
           Make {target}
         </p>
         <NumberParts target={target} places={range.places} />
-        <div
+        <LiveWorld
           ref={trayRef}
           className={`tray${drag?.from === "shelf" && drag.moved ? " tray-ready" : ""}${solved ? " tray-solved" : ""}`}
           style={{ gridTemplateColumns: "subgrid" }}
         >
-          {range.places.map((place) => (
-              <div key={place} data-count={tray[place]} className={`column column-${place}`} role="group" aria-label={`${countLabel(names, place, tray[place])} on the tray`}>
+          {range.places.map((place, i) => (
+              <div key={place} data-count={tray[place]} className={`column column-${place}`} style={{ gridColumn: i + 2 }} role="group" aria-label={`${countLabel(names, place, tray[place])} on the tray`}>
                 {tray[place] > 0 && (
                   <button type="button" className="placed" disabled={solved} aria-label={`Take away 1 ${names[place].one}`} {...draggable(place, "tray")}>
-                    <TrayArea item={items[place]} count={tray[place]} hidden={hiddenIn(place)} />
+                    <TrayArea
+                      item={items[place]}
+                      count={tray[place]}
+                      hidden={hiddenIn(place)}
+                      // Toward the middle: the first kind keeps right, the last keeps left.
+                      align={i === 0 ? "xMax" : i === range.places.length - 1 ? "xMin" : "xMid"}
+                    />
                   </button>
                 )}
               </div>
           ))}
-        </div>
+        </LiveWorld>
         {range.places.map((place, i) => (
-          <span key={place} className={`place-count${digits[place] === 0 ? " place-count-none" : ""}`} aria-hidden="true">
+          <span key={place} className={`place-count${digits[place] === 0 ? " place-count-none" : ""}`} style={{ gridColumn: i + 2 }} aria-hidden="true">
             {i > 0 && <span className="definition-sign">+ </span>}
             {countLabel(names, place, digits[place])}
           </span>
@@ -273,7 +301,6 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
       </div>
 
       <div className="cheer">
-        {solved && <Cat />}
         <p className={`message${solved ? " message-solved" : ""}`} role="status">
           {solved ? `Meow! ${verdict?.message} +${points} ★` : (verdict?.message ?? "Make this number! Drag or tap.")}
         </p>
@@ -332,7 +359,9 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
 
       {assembly && <AssemblyLayer assembly={assembly} onDone={land} />}
 
-      {solved && confetti && !session.finished && <ConfettiShower pieces={confetti} />}
+      {solved && !session.finished && (
+        <SolvedSplash message={verdict?.message ?? ""} points={points} next={session.lastTurn ? "Finish" : "Next number"} onNext={next} />
+      )}
 
       {session.finished && <FinishSplash score={session.score} onAgain={playAgain} menuHref="/stocking/" />}
 

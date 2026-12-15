@@ -9,6 +9,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
+  Quaternion,
   Scene,
   Vector3,
   WebGLRenderer,
@@ -29,10 +30,10 @@ import { buildModel } from "./registry";
 
 /** Screen units per model unit along the camera's own axes, as in the isometric drawing. */
 const K = Math.SQRT2 * COS;
-/** How far the camera stands from a piece, in piece sizes: far, so the perspective is gentle. */
-const FOCAL = 7;
-/** The isometric camera's height above the ground, as an angle. */
-const ELEVATION = Math.asin(1 / Math.sqrt(3));
+/** How far the camera stands from a group, in group sizes: near enough that the perspective shows, so nothing looks flat. */
+const FOCAL = 3.5;
+/** The camera's height above the ground at rest, as an angle: halfway between looking across and looking down. */
+export const ELEVATION = Math.PI / 4;
 const UP = new Vector3(0, 1, 0);
 
 /** Where the camera has swung to from the isometric angle: round the group (yaw, to the right) and up (pitch). */
@@ -175,7 +176,66 @@ export type Placed = {
   lift?: number;
   /** Less than 1 while it fades in or out. */
   opacity?: number;
+  /** Degrees it is tipped about the line into the screen, through its origin: the right side goes up. */
+  spin?: number;
+  /** Degrees it is turned about the upright line through its origin, as seen from above: anticlockwise. */
+  turn?: number;
 };
+
+/** The line into the screen, at rest: what a beam tips about. */
+const INTO_SCREEN = new Vector3(1, 0, 1).normalize();
+const turning = new Quaternion();
+/** How a piece stands: tipped first, then turned, as a needle tips in its dial and the dial turns with the scale. */
+function standing(p: Placed, q: Quaternion) {
+  return q.setFromAxisAngle(UP, ((p.turn ?? 0) * Math.PI) / 180).multiply(turning.setFromAxisAngle(INTO_SCREEN, ((p.spin ?? 0) * Math.PI) / 180));
+}
+
+/** Where the camera stands at rest, for a group at `center`, `distance` away. */
+const atRest = new PerspectiveCamera();
+/**
+ * Fits the group where the layout gave it room. Looking down at 45°, the
+ * ground shows deeper than the isometric drawing allows, so the front can
+ * reach out of the svg. Seen from the camera at rest, the group moves into
+ * free room (the svg's box, `fit`, or wherever the drawing already reached)
+ * and, only if it is still too big, shrinks, keeping its front where the
+ * drawing stood it. Gives how much the view widens
+ * (`zoom`) and how far the group moves on screen, in drawing units.
+ */
+function fitting(points: Vector3[], center: Vector3, distance: number, fit: Rect) {
+  atRest.position.set(Math.cos(ELEVATION) * Math.cos(Math.PI / 4), Math.sin(ELEVATION), Math.cos(ELEVATION) * Math.sin(Math.PI / 4)).multiplyScalar(distance).add(center);
+  atRest.up.copy(UP);
+  atRest.lookAt(center);
+  atRest.updateMatrixWorld();
+  const mid = project(center);
+  // From the middle: where the camera shows the group, and where it may go.
+  const seen = { l: 0, r: 0, t: 0, b: 0 };
+  const room = { l: fit.x - mid.x, r: fit.x + fit.width - mid.x, t: fit.y - mid.y, b: fit.y + fit.height - mid.y };
+  // The lowest the drawing shows it: the front of what it stands on.
+  let bottom = -Infinity;
+  for (const point of points) {
+    const corner = point.clone();
+    const drawn = project(corner);
+    room.l = Math.min(room.l, drawn.x - mid.x);
+    room.r = Math.max(room.r, drawn.x - mid.x);
+    room.t = Math.min(room.t, drawn.y - mid.y);
+    room.b = Math.max(room.b, drawn.y - mid.y);
+    bottom = Math.max(bottom, drawn.y - mid.y);
+    const v = corner.applyMatrix4(atRest.matrixWorldInverse);
+    const f = (distance / -v.z) * K;
+    seen.l = Math.min(seen.l, v.x * f);
+    seen.r = Math.max(seen.r, v.x * f);
+    seen.t = Math.min(seen.t, -v.y * f);
+    seen.b = Math.max(seen.b, -v.y * f);
+  }
+  const zoom = Math.min(1.6, Math.max(1, (seen.r - seen.l) / (room.r - room.l), (seen.b - seen.t) / (room.b - room.t)));
+  // Then into the room left, across.
+  const shift = (lo: number, hi: number, min: number, max: number) => (hi / zoom > max ? max - hi / zoom : lo / zoom < min ? min - lo / zoom : 0);
+  // Up or down, its front standing where the drawing stood it, as far as the room allows.
+  let dy = bottom - seen.b / zoom;
+  if (seen.b / zoom + dy > room.b) dy = room.b - seen.b / zoom;
+  if (seen.t / zoom + dy < room.t) dy = room.t - seen.t / zoom;
+  return { zoom, dx: shift(seen.l, seen.r, room.l, room.r), dy };
+}
 /** The surface a group stands on: a slab from (u0, v0) to (u1, v1), its top at the ground. */
 export type Slab = { u0: number; u1: number; v0: number; v1: number; edge: number };
 
@@ -188,22 +248,28 @@ const slab = new Mesh(new BoxGeometry(1, 1, 1), SAND);
  * camera shows `frame` (in layout units, as the isometric drawing would) in
  * that box; swung by `turn`, it keeps aiming at the middle of the group.
  */
-export function drawGroup(placed: Placed[], floor: Slab | null, frame: Rect, box: { x: number; y: number; width: number; height: number }, turn: Turn) {
+export function drawGroup(placed: Placed[], floor: Slab | null, frame: Rect, box: { x: number; y: number; width: number; height: number }, turn: Turn, fit: Rect = frame) {
   const gl = renderer!;
   const s = scene!;
   if (!placed.length && !floor) return;
 
   // The middle of the group, and how big it is.
+  // Each piece's corners, as it stands, turned and tipped: what the camera must fit in.
   const all = new Box3();
+  const points: Vector3[] = [];
+  const corners = (b: Box3, scale: number, q: Quaternion, at: Vector3) => {
+    for (let i = 0; i < 8; i++) {
+      const c = new Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).multiplyScalar(scale).applyQuaternion(q).add(at);
+      points.push(c);
+      all.expandByPoint(c);
+    }
+  };
   const ready = placed.map((p) => {
     const r = prepare(p.id);
-    const b = r.bounds.clone();
-    b.min.multiplyScalar(p.scale);
-    b.max.multiplyScalar(p.scale);
-    all.union(b.translate(new Vector3(p.u, p.lift ?? 0, p.v)));
+    corners(r.bounds, p.scale, standing(p, new Quaternion()), new Vector3(p.u, p.lift ?? 0, p.v));
     return r;
   });
-  if (floor) all.union(new Box3(new Vector3(floor.u0, -floor.edge, floor.v0), new Vector3(floor.u1, 0, floor.v1)));
+  if (floor) corners(new Box3(new Vector3(floor.u0, -floor.edge, floor.v0), new Vector3(floor.u1, 0, floor.v1)), 1, new Quaternion(), new Vector3());
   const center = all.getCenter(new Vector3());
   const distance = FOCAL * Math.max(40, all.getSize(new Vector3()).length());
 
@@ -217,12 +283,13 @@ export function drawGroup(placed: Placed[], floor: Slab | null, frame: Rect, box
   // The frame, as the isometric drawing shows it, at the middle's distance.
   const mid = project(center);
   const near = distance * 0.25;
-  const k = near / distance / K;
+  const { zoom, dx, dy } = fitting(points, center, distance, fit);
+  const k = (near / distance / K) * zoom;
   camera.projectionMatrix.makePerspective(
-    (frame.x - mid.x) * k,
-    (frame.x + frame.width - mid.x) * k,
-    -(frame.y - mid.y) * k,
-    -(frame.y + frame.height - mid.y) * k,
+    (frame.x - mid.x - dx) * k,
+    (frame.x + frame.width - mid.x - dx) * k,
+    -(frame.y - mid.y - dy) * k,
+    -(frame.y + frame.height - mid.y - dy) * k,
     near,
     distance * 4,
   );
@@ -243,6 +310,7 @@ export function drawGroup(placed: Placed[], floor: Slab | null, frame: Rect, box
   placed.forEach((p, i) => {
     const r = ready[i];
     r.holder.position.set(p.u, p.lift ?? 0, p.v);
+    standing(p, r.holder.quaternion);
     const opacity = p.opacity ?? 1;
     r.holder.scale.setScalar(p.scale);
     for (const part of r.parts) {

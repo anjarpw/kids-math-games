@@ -5,7 +5,6 @@ export const egg = crateSet(
   {
     id: "egg",
     subject: "eggs",
-    title: "Egg Count",
     footnote: "*No eggs were harmed. Please do not crack the screen.",
     names: {
       ones: { name: "egg", plural: "eggs", description: "An egg is the smallest piece." },

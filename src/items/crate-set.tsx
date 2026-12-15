@@ -14,7 +14,6 @@ import type { ItemSet, PiecePosition, Place } from "./types";
 export type CrateMeta = {
   id: string;
   subject: string;
-  title: string;
   footnote?: string;
   names: Record<Place, { name: string; plural: string; description: string }>;
 };
@@ -67,34 +66,33 @@ export function crateSet(meta: CrateMeta, kit: CrateKit3D): ItemSet {
   return {
     id: meta.id,
     subject: meta.subject,
-    title: meta.title,
     footnote: meta.footnote,
     ones: {
       componentRef: One,
+      model: { id: id("ones"), scale: 1 },
       ...meta.names.ones,
       positionFn: ONES.position,
       size: onesBox,
       area: ONES.area,
-      floor: ONES.floor,
     },
     tens: {
       componentRef: Tens,
+      model: { id: id("tens"), scale: S },
       ...meta.names.tens,
       positionFn: TRAYS.position,
       size: trayBox,
       area: TRAYS.area,
-      floor: TRAYS.floor,
       zoom: true,
       piecePositions: THINGS_IN_TRAY,
       animateToPieces: assemble(THINGS_IN_TRAY),
     },
     hundreds: {
       componentRef: Stack,
+      model: { id: id("hundreds"), scale: S },
       ...meta.names.hundreds,
       positionFn: STACKS.position,
       size: stackBox,
       area: STACKS.area,
-      floor: STACKS.floor,
       zoom: true,
       piecePositions: TRAYS_IN_STACK,
       animateToPieces: assemble(TRAYS_IN_STACK),

@@ -5,8 +5,8 @@ import "@fontsource-variable/nunito";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Chocolate Count",
-  description: "Make numbers with chocolate chunks, bars and boxes",
+  title: "Math Games",
+  description: "Count, make, add and balance numbers with chocolate, eggs, donuts and more",
 };
 
 export const viewport: Viewport = {

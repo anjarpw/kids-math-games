@@ -17,6 +17,8 @@ export default function Home() {
               <ArtView item={items.hundreds} className="art-hundreds" />
             ) : game.id === "addition" ? (
               <ArtView item={items.ones} className="art-ones" />
+            ) : game.id === "balance" ? (
+              <ArtView item={items.tens} className="art-tens" />
             ) : undefined
           }
           name={game.name}

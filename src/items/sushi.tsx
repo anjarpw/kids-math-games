@@ -5,7 +5,6 @@ export const sushi = crateSet(
   {
     id: "sushi",
     subject: "sushi",
-    title: "Sushi Count",
     footnote: "*Chopsticks not included. Please do not dip the screen in soy sauce.",
     names: {
       ones: { name: "slice", plural: "slices", description: "A slice is the smallest piece." },

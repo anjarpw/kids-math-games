@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType } from "react";
 
 /** Place values, smallest first. */
 export const PLACES = ["ones", "tens", "hundreds"] as const;
@@ -75,11 +75,8 @@ export type ArtConfig = {
    * tray columns are as wide as their areas, relative to each other.
    */
   area: Size;
-  /**
-   * The surface the pieces stand on, drawn under them in the area's units.
-   * Gets how many pieces there are, and which are not drawn yet.
-   */
-  floor?: (count: number, hidden: readonly number[]) => ReactNode;
+  /** The 3D model it is drawn from, and at what scale: for laying pieces out in 3D, as the balance does. */
+  model: { id: string; scale: number };
   /** Grow the piece on mouse hover, to make what is inside countable. */
   zoom?: boolean;
   /**
@@ -103,7 +100,6 @@ export type ItemSet = Record<Place, ArtConfig> & {
   id: string;
   /** What the player counts, lower case: "Count the eggs". */
   subject: string;
-  title: string;
   /** A joke for the first screen, ending with an asterisk note. */
   footnote?: string;
 };

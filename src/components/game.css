@@ -24,11 +24,12 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 880px;
+  /* A twentieth of the screen clear on every side (more on a notched screen), with the content up to 880px wide inside. */
+  max-width: calc(880px + 10vw);
   height: 100dvh;
   margin: 0 auto;
-  padding: max(var(--space-14), env(safe-area-inset-top)) max(var(--space-16), env(safe-area-inset-right))
-    max(var(--space-14), env(safe-area-inset-bottom)) max(var(--space-16), env(safe-area-inset-left));
+  padding: max(5vh, env(safe-area-inset-top)) max(5vw, env(safe-area-inset-right)) max(5vh, env(safe-area-inset-bottom))
+    max(5vw, env(safe-area-inset-left));
   color: var(--ink);
   user-select: none;
   -webkit-user-select: none;
@@ -89,7 +90,7 @@
 a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .level-soon { opacity: 0.55; }
 .game a.back { display: inline-flex; align-items: center; background: var(--surface); }
-.menu-back { position: absolute; top: max(var(--space-14), env(safe-area-inset-top)); left: max(var(--space-16), env(safe-area-inset-left)); }
+.menu-back { position: absolute; top: max(5vh, env(safe-area-inset-top)); left: max(5vw, env(safe-area-inset-left)); gap: var(--space-6); padding-left: var(--space-10) !important; }
 .menu { position: relative; }
 .level .art { width: 4.5rem; max-height: clamp(2.5rem, 9dvh, 4.5rem); }
 .level-description { grid-column: 2; font-size: clamp(14px, 2.6dvh, 17px); line-height: 1.35; font-weight: 700; }
@@ -99,7 +100,11 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 
 /* Play screen */
 .play { gap: var(--space-10); }
-.play header { display: grid; grid-template-columns: 8rem 1fr 8rem; align-items: center; }
+.play header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: var(--space-10); }
+/* Top left: back to the main menu, and back to the game's levels. */
+.game-nav { justify-self: start; display: flex; gap: var(--space-6); }
+.game-nav .back { gap: var(--space-6); padding: 0 var(--space-14) 0 var(--space-10); }
+.game .back.home { background: var(--title); color: var(--surface); }
 /* A narrow phone: the title gets a row of its own under the range and the score. */
 @media (max-width: 600px) and (orientation: portrait) {
   .play header { grid-template-columns: auto 1fr; row-gap: var(--space-6); }
@@ -118,9 +123,27 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .definition-total { color: var(--title); }
 .place-count { text-align: center; font-size: min(clamp(15px, 2.6dvh, 20px), 3.8vw); font-weight: 800; padding-top: var(--space-6); white-space: nowrap; }
 .place-count-none { opacity: 0.45; }
+/* Balance: a scale with two trays, a dial in the middle and displays on its front. */
+.board-balance { display: flex; min-height: 0; }
+.balance-scene { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
+/* A tray rises and falls on screen and in 3D (--lift) together, as the needle (--spin) leans. */
+.balance-box { transition: transform 0.9s cubic-bezier(0.3, 1.3, 0.5, 1), --lift 0.9s cubic-bezier(0.3, 1.3, 0.5, 1); }
+.balance-piece { transition: transform 0.3s ease-out; }
+.balance-piece-added { animation: fade-in 0.3s ease-out; }
+/* For each kind of piece, side by side: its picture on top, and under it − (how many) +. */
+.steppers { display: grid; grid-template-columns: repeat(var(--places, 3), 1fr); gap: var(--space-10); }
+.stepper { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; padding: var(--space-6); border-radius: var(--radius-chip); background: var(--surface); }
+/* Every picture in a box of the same height, centred, so they line up. */
+.stepper-icon { display: flex; align-items: center; justify-content: center; height: clamp(2.75rem, 7dvh, 3.75rem); }
+.stepper-icon .art { height: 100%; width: auto; max-width: 100%; }
+.stepper-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-4); }
+.game .step { min-width: 0; min-height: 2.75rem; padding: 0; border-radius: var(--radius-cell); background: var(--ground); font-size: 28px; font-weight: 900; }
+.game .step:disabled { opacity: 0.35; }
+.stepper-count { min-width: 1.4ch; font-size: 30px; font-weight: 900; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }
+
 /* Counting, answered right: the number's parts, and the same in pieces, where the keys were. */
 .solved-parts { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-6); min-height: calc(6rem + var(--space-6)); padding: var(--space-10); border-radius: var(--radius-chip); background: var(--surface); box-shadow: 0 0 0 6px #ffe27a; animation: fade-in 0.3s ease-out; }
-.solved-parts .definition { font-size: min(clamp(1.75rem, 5.5dvh, 48px), 8vw); padding: 0; }
+.solved-parts .definition { font-size: min(clamp(1.75rem, 5.5dvh, 48px), 8vw, 8.5cqi); padding: 0; }
 .piece-counts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-6) var(--space-14); font-size: min(26px, 6vw); font-weight: 900; }
 .piece-count { display: inline-flex; align-items: center; gap: var(--space-6); }
 .piece-count .definition-sign { margin-right: var(--space-10); }
@@ -131,18 +154,20 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   grid-column: 1 / -1;
   display: grid;
   min-height: 0;
-  column-gap: var(--space-10);
+  column-gap: 0;
 }
-.tray-ready .column { box-shadow: 0 0 0 6px var(--title-shadow); }
+/* While a piece is dragged over, the whole tray lights up softly: somewhere to drop it. */
+/* The tray is one world: one canvas over it draws all its pieces, on one ground. */
+.tray { position: relative; border-radius: var(--radius-board); transition: box-shadow 0.2s; }
+.tray-ready { box-shadow: 0 0 0 6px var(--title-shadow); }
+/* No boxes on the tray: each kind's grid stands on the board, side by side in order. */
 .column {
   display: flex;
   /* Pieces rest on the floor of the tray. */
   align-items: flex-end;
   justify-content: center;
   min-height: 0;
-  padding: var(--space-10);
-  background: var(--surface);
-  border-radius: var(--radius-board);
+  padding: var(--space-10) 0;
 }
 .game .placed { display: flex; width: 100%; height: 100%; padding: 0; background: none; border-radius: var(--radius-cell); touch-action: none; }
 .area { display: block; width: 100%; height: 100%; }
@@ -160,19 +185,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   transform-origin: bottom center;
 }
 @keyframes peek { from { translate: -40% 30%; scale: 0.3; rotate: -20deg; } }
-/* The balloon's tail points at the cat. */
-.message-solved { position: relative; box-shadow: 0 0 0 4px #ffe27a; animation: pop 0.35s 0.25s cubic-bezier(0.3, 1.6, 0.5, 1) both; transform-origin: left center; }
-.message-solved::before,
-.message-solved::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  translate: 0 -50%;
-  clip-path: polygon(100% 0, 0 55%, 100% 100%);
-}
-/* A yellow edge, then the white tail over it. */
-.message-solved::before { left: -24px; width: 30px; height: 30px; background: #ffe27a; }
-.message-solved::after { left: -16px; width: 22px; height: 20px; background: var(--surface); }
+.message-solved { box-shadow: 0 0 0 4px #ffe27a; }
 .cat-paw { animation: wave 0.6s ease-in-out 0.4s 3 alternate; transform-origin: 84px 80px; }
 @keyframes pop { from { scale: 0; } }
 @keyframes wave { to { rotate: 18deg; } }
@@ -209,52 +222,87 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   white-space: nowrap;
 }
 .turn-score { color: var(--title); font-size: 20px; }
+.turn-level { font-size: 13px; font-weight: 800; opacity: 0.65; }
 
-/* The end of a game: the whole screen, with the cat and the score. */
-.splash {
+/*
+ * The cheer, over the page: a number got right, or the end of a game. The page
+ * is shaded behind; a big cat sits at the bottom left, and what it says is in
+ * a big speech balloon, its tail pointing at the cat, with the buttons at the
+ * bottom. It comes a moment after the answer, so the board can show it first.
+ */
+.cheer-splash {
   position: fixed;
   inset: 0;
   z-index: 30;
   display: grid;
   place-items: center;
-  padding: var(--space-16);
-  background: radial-gradient(circle at 50% 40%, #ffffff 0, var(--title-shadow) 70%);
-  animation: fade-in 0.3s ease-out both;
+  padding: max(5vh, env(safe-area-inset-top)) max(5vw, env(safe-area-inset-right)) max(5vh, env(safe-area-inset-bottom)) max(5vw, env(safe-area-inset-left));
+  background: rgb(22 18 52 / 0.55);
+  backdrop-filter: blur(3px);
+  animation: fade-in 0.35s ease-out 0.5s both;
 }
-.splash-card {
+.cheer-splash-card { display: flex; align-items: flex-end; gap: clamp(0.5rem, 2vw, 2rem); width: min(100%, 64rem); }
+.game .cheer-splash .cat { width: min(24rem, 44dvh, 34vw); animation: pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 0.6s both; }
+.cheer-splash .cat-paw { animation-iteration-count: infinite; }
+.balloon {
+  position: relative;
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-10);
-  width: min(100%, 30rem);
+  gap: clamp(0.5rem, 2dvh, 1.25rem);
+  /* Up level with the cat's head. */
+  margin-bottom: min(20dvh, 15vw, 11rem);
+  padding: clamp(1.25rem, 4dvh, 2.5rem) clamp(1.25rem, 4vw, 3rem);
+  border-radius: 40px;
+  background: var(--surface);
+  box-shadow: 0 0 0 6px #ffe27a, 0 24px 60px rgb(0 0 0 / 0.3);
+  color: var(--bubble-ink);
   text-align: center;
+  font-size: clamp(22px, 3.6dvh, 34px);
+  font-weight: 800;
+  line-height: 1.3;
+  text-wrap: balance;
+  transform-origin: left bottom;
+  animation: pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) 0.8s both;
 }
-.splash .cat { position: static; width: min(14rem, 32dvh); rotate: none; transform-origin: bottom center; animation: pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
-.splash .cat-paw { animation-iteration-count: infinite; }
-.splash .title { font-size: clamp(3rem, 12dvh, 96px); }
-.splash-praise { font-size: 24px; font-weight: 700; color: var(--bubble-ink); text-wrap: balance; }
+/* The tail, on the left near the bottom: a yellow edge, then the white tail over it. */
+.balloon::before,
+.balloon::after { content: ""; position: absolute; clip-path: polygon(100% 0, 0 100%, 100% 70%); }
+.balloon::before { left: -44px; bottom: 14%; width: 52px; height: 52px; background: #ffe27a; }
+.balloon::after { left: -34px; bottom: calc(14% + 8px); width: 40px; height: 38px; background: var(--surface); }
+.game .balloon .title { font-size: clamp(2.75rem, 10dvh, 5.5rem); line-height: 1; }
+.balloon-text { margin: 0; }
+.balloon-points { margin: 0; padding: var(--space-4) var(--space-24); border-radius: var(--radius-chip); background: #fff3c4; color: var(--title); font-size: 1.25em; font-weight: 900; }
+.balloon .definition { font-size: clamp(1.75rem, 6dvh, 3.25rem); padding: 0; }
+.balloon .piece-counts { font-size: 1em; }
+.balloon .actions { width: 100%; margin-top: var(--space-6); }
+.balloon .actions > * {
+  display: grid;
+  place-items: center;
+  min-height: clamp(3.25rem, 8dvh, 4.5rem);
+  border-radius: var(--radius-chip);
+  font-size: clamp(22px, 3.6dvh, 32px);
+  text-decoration: none;
+}
+.balloon .actions .secondary { flex: 1; background: var(--title-shadow); color: var(--on-surface); }
 .splash-score {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: var(--space-10) var(--space-24);
-  border-radius: var(--radius-board);
-  background: var(--surface);
-  font-size: 20px;
-  font-weight: 700;
+  margin: 0;
+  font-size: 0.8em;
 }
 .splash-score strong { font-size: clamp(2.5rem, 9dvh, 64px); line-height: 1.1; color: var(--title); }
 .splash-score small { font-size: 0.45em; color: var(--ink); }
-.splash .actions { width: 100%; margin-top: var(--space-10); }
-.splash .actions a {
-  display: grid;
-  place-items: center;
-  min-height: 3.25rem;
-  border-radius: var(--radius-chip);
-  background: var(--surface);
-  color: var(--on-surface);
-  font-size: 22px;
-  text-decoration: none;
+/* Upright tablets: the cat under the balloon, the tail pointing down at it. */
+@media (orientation: portrait) {
+  .cheer-splash-card { flex-direction: column-reverse; align-items: flex-start; }
+  .game .cheer-splash .cat { width: min(18rem, 30dvh, 44vw); margin-top: calc(-1 * var(--space-10)); }
+  .balloon { width: 100%; margin-bottom: 0; }
+  .balloon::before { left: 12%; bottom: -44px; width: 52px; height: 48px; clip-path: polygon(0 0, 100% 0, 10% 100%); }
+  .balloon::after { left: calc(12% + 9px); bottom: -32px; width: 36px; height: 34px; clip-path: polygon(0 0, 100% 0, 10% 100%); }
 }
 @keyframes fade-in { from { opacity: 0; } }
 
@@ -275,7 +323,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 }
 .message-solved { color: var(--title); }
 
-.controls { display: flex; flex-direction: column; gap: var(--space-10); }
+.controls { display: flex; flex-direction: column; gap: var(--space-10); container-type: inline-size; }
 .shelf { display: flex; gap: var(--space-10); }
 .slot { flex: 1; display: flex; }
 .game .source {
@@ -328,23 +376,18 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   .slot-zoom:hover .wrapper { display: none; }
 }
 
-/* Counting: everything lies together on one table top, with nothing drawn between the groups. */
-.board-table {
-  display: flex;
-  min-height: 0;
-  padding: var(--space-10);
-  border-radius: var(--radius-board);
-  background:
-    radial-gradient(ellipse at 50% 30%, #d9a066 0%, #c58848 70%, #b57638 100%);
-  box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.12);
-}
+/* Counting: everything lies together on one board, with nothing drawn between the groups. */
+.board-table { display: flex; min-height: 0; }
 .table-scene { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
 /* The key beside the pile: one of each piece, at the same size, and what it is worth. */
-.table-key-panel { fill: var(--ground); }
+/* The key stands out from the board: a solid white box. */
+.table-key-panel { fill: var(--surface); }
 .table-key-label { fill: var(--ink); font-weight: 800; }
 
 /* Addition: two numbers written one above the other, each beside a basket of its pieces. */
 @property --lift { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --spin { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --turn { syntax: "<number>"; inherits: true; initial-value: 0; }
 .board-sum { display: flex; min-height: 0; }
 .sum-scene { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
 .sum-number { fill: var(--ink); font-weight: 900; font-variant-numeric: tabular-nums; }
@@ -355,6 +398,8 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .sum-piece { transition: transform 0.9s ease-in-out, --lift 0.9s ease-in-out, opacity 0.35s ease-in-out; }
 /* A legend's piece and the ten it is made of, taking turns. */
 .breakdown-piece { transition: opacity 1s ease-in-out; }
+/* Under the mouse, a piece opens into its parts at once. */
+.breakdown-quick { transition-duration: 0.3s; }
 /* A yellow light behind what is carried: it comes on once the pieces are together. */
 .carry-glow { opacity: 0; transition: opacity 0.3s; }
 .carry-glow-on { opacity: 1; transition: opacity 0.6s 0.7s; }
@@ -381,23 +426,30 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   .levels { grid-template-columns: 1fr 1fr; width: min(100%, 48rem); }
 }
 
-/* A phone held sideways: tray on the left, shelf and buttons on the right. */
-@media (orientation: landscape) and (max-height: 540px) {
+/* Landscape (a tablet or a computer): the game takes the whole screen. The board
+   fills the left, from the title down, and the cat, the message and the buttons
+   stand in a column on the right. */
+@media (orientation: landscape) and (min-aspect-ratio: 5/4) {
   .game.play {
     max-width: none;
     display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
-    column-gap: 1rem;
+    grid-template-columns: minmax(0, 1fr) clamp(20rem, 28vw, 27rem);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    column-gap: var(--space-24);
   }
-  .play header { grid-column: 2; grid-row: 1; grid-template-columns: auto 1fr; gap: 0.5rem; }
+  .play header { grid-column: 1 / -1; }
+  .play .board { grid-column: 1; grid-row: 2 / -1; }
+  .play .cheer { grid-column: 2; grid-row: 2; align-self: end; }
+  .play .controls { grid-column: 2; grid-row: 3; }
+  .play .message { font-size: 22px; }
+  .game.play .source { font-size: 17px; }
+}
+/* A short window held sideways: smaller type and keys. */
+@media (orientation: landscape) and (max-height: 540px) {
   .play .title { font-size: 1.75rem; }
-  .message { font-size: 17px; }
-  .board { grid-column: 1; grid-row: 1 / -1; }
+  .play .message { font-size: 17px; }
   .answer { font-size: 2.25rem; }
   .game .key { min-height: 2.5rem; font-size: 22px; }
-  .message { grid-column: 2; grid-row: 2; }
-  .controls { grid-column: 2; grid-row: 3; justify-content: flex-end; }
   .game .source { height: 6rem; font-size: 17px; white-space: nowrap; }
   .source .art { height: 3rem; }
   .source .art-ones { height: 2rem; }
@@ -409,9 +461,12 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   .cat,
   .cat-paw,
   .message-solved,
-  .splash { animation: none; }
+  .cheer-splash,
+  .balloon { animation: none; }
   .confetti { display: none; }
   .sum-piece,
   .breakdown-piece,
+  .balance-box,
+  .balance-piece,
   .carry-glow { transition: none; }
 }

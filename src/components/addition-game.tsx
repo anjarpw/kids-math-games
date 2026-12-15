@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { GameNav } from "./game-nav";
 import { useEffect, useMemo, useState } from "react";
 import { checkSum, randomSum } from "@/game/addition";
 import { MAX_DIGITS } from "@/game/counting";
@@ -8,7 +8,7 @@ import type { Names, Verdict } from "@/game/stocking";
 import { findRange, type RangeId } from "@/game/ranges";
 import type { ItemSet } from "@/items";
 import { PLACES } from "@/items/types";
-import { Cat, ConfettiShower, makeConfetti, type Confetti } from "./celebration";
+import { SolvedSplash } from "./cheer-splash";
 import { FinishSplash } from "./finish-splash";
 import { TurnBadge } from "./turn-badge";
 import { useSession } from "./use-session";
@@ -35,7 +35,6 @@ export function AdditionGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
   const [together, setTogether] = useState(false);
   const [typed, setTyped] = useState("");
   const [verdict, setVerdict] = useState<Verdict | null>(null);
-  const [confetti, setConfetti] = useState<Confetti | null>(null);
   const [points, setPoints] = useState(0);
 
   const solved = verdict?.solved ?? false;
@@ -59,7 +58,6 @@ export function AdditionGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
     setVerdict(result);
     if (result.solved) {
       setPoints(session.solve());
-      setConfetti(makeConfetti());
       // Show it: the two baskets together are the answer.
       setTogether(true);
     } else {
@@ -68,7 +66,6 @@ export function AdditionGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
   }
 
   function newRound() {
-    setConfetti(null);
     setSum(randomSum(range, sum));
     setTogether(false);
     setTyped("");
@@ -101,11 +98,9 @@ export function AdditionGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
   return (
     <main className="game play">
       <header>
-        <Link href="/addition/" className="back">
-          {range.min} to {range.max}
-        </Link>
+        <GameNav game="addition" />
         <h1 className="title">Add the {items.subject}</h1>
-        <TurnBadge turn={session.turn} score={session.score} />
+        <TurnBadge turn={session.turn} score={session.score} level={`${range.min} to ${range.max}`} />
       </header>
 
       <div className="board board-sum">
@@ -113,7 +108,6 @@ export function AdditionGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
       </div>
 
       <div className="cheer">
-        {solved && <Cat />}
         <p className={`message${solved ? " message-solved" : ""}`} role="status">
           {solved ? `Meow! ${verdict?.message} +${points} ★` : (verdict?.message ?? "How many in all? Add them up!")}
         </p>
@@ -149,7 +143,9 @@ export function AdditionGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
         </div>
       </div>
 
-      {solved && confetti && !session.finished && <ConfettiShower pieces={confetti} />}
+      {solved && !session.finished && (
+        <SolvedSplash message={verdict?.message ?? ""} points={points} next={session.lastTurn ? "Finish" : "Next number"} onNext={next} />
+      )}
 
       {session.finished && <FinishSplash score={session.score} onAgain={playAgain} menuHref="/addition/" />}
     </main>

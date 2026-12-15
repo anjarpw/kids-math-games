@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { LiveSvg } from "@/items/3d/piece-image";
+import { LiveSvg, PieceImage } from "@/items/3d/piece-image";
+import { COS } from "@/items/3d/core";
+import { modelRect } from "@/items/3d/registry";
 import type { ItemSet } from "@/items";
 import { carries, type Sum } from "@/game/addition";
 import { split } from "@/game/stocking";
 import type { PiecePosition, Place } from "@/items/types";
 import { keyLabel, lay, layKey, TableKey } from "./table-scene";
+import { HoverParts, partOf } from "./breakdown";
 
 /* Drawing units, as for the counting table. */
 const NUMBERS = 400; // the column of numbers on the left: a plus sign and three digits
@@ -13,6 +16,8 @@ const FONT = 120;
 const ROW_GAP = 28;
 const MIN_ROW = FONT * 1.4;
 const LINE_GAP = 30;
+/** Screen units per model unit across the screen. */
+const K = Math.SQRT2 * COS;
 
 /** How long the pieces take to come together; then the groups of ten start changing. */
 const MERGE_MS = 900;
@@ -111,12 +116,15 @@ function plan(items: ItemSet, sum: Sum) {
   const tensStep = carry.tens ? (carry.ones ? 2 : 1) : Infinity;
   const steps = 1 + Number(carry.ones) + Number(carry.tens);
 
-  // A glow behind each group of ten that becomes one bigger piece; a ten on top of a hundred shares the hundred's.
+  // A mat under each group of ten that becomes one bigger piece; a ten on top of a hundred shares the hundred's.
+  // It lies on the ground under the middle of the piece's footing, which shows about 0.58 times as tall as the
+  // piece is wide, at the bottom of its picture.
   const glows = shown
     .filter((s) => s.role === "hundred-whole" || (s.role === "ten-whole" && !s.nested))
     .map((s) => {
       const { width, height } = items[s.place].size;
-      return { key: s.key, cx: s.together.x + (width * s.together.scale) / 2, cy: s.together.y + (height * s.together.scale) / 2, rx: width * s.together.scale * 0.8, ry: height * s.together.scale * 0.8 };
+      const w = width * s.together.scale;
+      return { key: s.key, x: s.together.x + w / 2, y: s.together.y + height * s.together.scale - 0.29 * w, radius: Math.round((0.7 * w) / K) };
     });
 
   return { shown, glows, rowA, rowB, topB, area, onesStep, tensStep, steps };
@@ -188,17 +196,16 @@ export function AdditionScene({ items, sum, typed, together, places }: { items: 
       role="img"
       aria-label={`${sum.a} plus ${sum.b}${together ? ", the two piles put together" : ""}. Key: ${key.entries.map((e) => `one ${keyLabel(items, e.place)}`).join(", ")}. Your answer: ${typed || "none yet"}.`}
     >
-      <defs>
-        <radialGradient id="carry-glow">
-          <stop offset="0%" stopColor="#ffd84a" stopOpacity={0.95} />
-          <stop offset="55%" stopColor="#ffd84a" stopOpacity={0.6} />
-          <stop offset="100%" stopColor="#ffd84a" stopOpacity={0} />
-        </radialGradient>
-      </defs>
-      {/* Behind the pieces (they are drawn over the svg): a yellow light on what is carried. */}
-      {p.glows.map((g) => (
-        <ellipse key={g.key} className={`carry-glow${together ? " carry-glow-on" : ""}`} cx={g.cx} cy={g.cy} rx={g.rx} ry={g.ry} fill="url(#carry-glow)" />
-      ))}
+      {/* On the ground under what is carried: a yellow mat, its rings spreading out like ripples. */}
+      {p.glows.map((g) => {
+        const id = `mat/carry/${g.radius}`;
+        const r = modelRect(id);
+        return (
+          <g key={g.key} className={`carry-glow${together ? " carry-glow-on" : ""}`} style={{ transform: `translate(${g.x + r.x}px, ${g.y + r.y}px)` }}>
+            <PieceImage id={id} scale={1} />
+          </g>
+        );
+      })}
 
       <g transform={`translate(${NUMBERS + BASKET} ${(height - key.height) / 2})`}>
         <TableKey items={items} keyLayout={key} />
@@ -220,15 +227,17 @@ export function AdditionScene({ items, sum, typed, together, places }: { items: 
 
       {p.shown.map((s) => {
         const at = together ? s.together : s.apart;
-        const { componentRef: Piece } = items[s.place];
+        const shows = showing(s, together, step, p.onesStep, p.tensStep);
         const style = {
           transform: `translate(${at.x}px, ${at.y}px) scale(${at.scale})`,
-          opacity: showing(s, together, step, p.onesStep, p.tensStep) ? 1 : 0,
+          opacity: shows ? 1 : 0,
+          // A piece faded out is not there to point at.
+          pointerEvents: shows ? undefined : "none",
           "--lift": at.lift,
         } as CSSProperties;
         return (
           <g key={s.key} className="sum-piece" style={style}>
-            <Piece />
+            <HoverParts item={items[s.place]} part={partOf(items, s.place)} />
           </g>
         );
       })}

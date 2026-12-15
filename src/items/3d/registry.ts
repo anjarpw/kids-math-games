@@ -1,7 +1,9 @@
-import type { Object3D } from "three";
+import { Box3, type Object3D } from "three";
 import { candyModels } from "./candy";
 import { chocolateModels } from "./chocolate";
+import { balanceModel } from "./balance";
 import { isoRect, type Rect } from "./core";
+import { matModel } from "./mat";
 import { donutModels } from "./donut";
 import { eggModels } from "./egg";
 import { milkModels } from "./milk";
@@ -21,10 +23,25 @@ const SETS: Record<string, Models> = {
 
 /** Builds the model named "set/place", such as "egg/tens". */
 export function buildModel(id: string): Object3D {
-  const [set, place] = id.split("/");
+  const [set, place, ...rest] = id.split("/");
+  // The balance's parts come in sizes: "balance/pan/440/300/0/220/240".
+  if (set === "balance") return balanceModel([place, ...rest]);
+  // The mat under a carried group, in addition: "mat/carry/60".
+  if (set === "mat") return matModel([place, ...rest]);
   const models = SETS[set];
   if (!models || !(place in models)) throw new Error(`no model ${id}`);
   return models[place as keyof Models]();
+}
+
+const boxes = new Map<string, Box3>();
+/** The space the model takes, around its own origin, in model units. */
+export function modelBox(id: string): Box3 {
+  let b = boxes.get(id);
+  if (!b) {
+    b = new Box3().setFromObject(buildModel(id));
+    boxes.set(id, b);
+  }
+  return b;
 }
 
 const rects = new Map<string, Rect>();

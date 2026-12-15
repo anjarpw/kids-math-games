@@ -12,16 +12,26 @@ const ENLARGED = 1.5;
  * The drawing grows past its area, and shrinks to fit, if the pieces go outside
  * it. With a mouse, the piece under the pointer grows in place, unwrapped, so
  * what is inside can be counted. `hidden` lists pieces whose spots are kept but
- * which are not drawn yet, while an animation brings them there.
+ * which are not drawn yet, while an animation brings them there. `align`
+ * says which side of its column the drawing keeps to, so the kinds can stand
+ * close together.
  */
-export function TrayArea({ item, count, hidden = [] }: { item: ArtConfig; count: number; hidden?: number[] }) {
+/** How wide the pieces of one place stand, from the left of the first to the right of the last, in drawing units. */
+export function spread(item: ArtConfig, count: number) {
+  if (count === 0) return 0;
+  const xs = Array.from({ length: count }, (_, n) => item.positionFn(n).x);
+  return Math.max(...xs) + item.size.width - Math.min(...xs);
+}
+
+export function TrayArea({ item, count, hidden = [], align = "xMid" }: { item: ArtConfig; count: number; hidden?: number[]; align?: "xMin" | "xMid" | "xMax" }) {
   const { componentRef: Piece, positionFn, size, area } = item;
   const [enlarged, setEnlarged] = useState<number | null>(null);
 
   const spots = Array.from({ length: count }, (_, n) => ({ n, ...positionFn(n) }));
-  const left = Math.min(0, ...spots.map((s) => s.x));
+  // Only as wide as the pieces, so the kinds stand close together; as tall as the area, so they all share one scale.
+  const left = Math.min(...spots.map((s) => s.x));
   const top = Math.min(0, ...spots.map((s) => s.y));
-  const right = Math.max(area.width, ...spots.map((s) => s.x + size.width));
+  const right = Math.max(...spots.map((s) => s.x + size.width));
   const bottom = Math.max(area.height, ...spots.map((s) => s.y + size.height));
   const shown = enlarged !== null && enlarged < count ? spots[enlarged] : null;
   // Higher pieces are farther back, so they are drawn first.
@@ -35,14 +45,13 @@ export function TrayArea({ item, count, hidden = [] }: { item: ArtConfig; count:
   return (
     <LiveSvg
       viewBox={`${left} ${top} ${right - left} ${bottom - top}`}
-      preserveAspectRatio="xMidYMax meet"
+      preserveAspectRatio={`${align}YMax meet`}
       className="area"
       aria-hidden="true"
       focusable="false"
       onPointerLeave={() => setEnlarged(null)}
       onPointerDown={() => setEnlarged(null)}
     >
-      {item.floor?.(count, hidden)}
       {ordered.map(({ n, x, y }) => (
         <g
           key={n}

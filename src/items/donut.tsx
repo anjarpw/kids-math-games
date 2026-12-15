@@ -5,7 +5,6 @@ export const donut = crateSet(
   {
     id: "donut",
     subject: "donuts",
-    title: "Donut Count",
     footnote: "*These donuts are not edible. Please do not bite the screen.",
     names: {
       ones: { name: "donut", plural: "donuts", description: "A donut is the smallest piece." },

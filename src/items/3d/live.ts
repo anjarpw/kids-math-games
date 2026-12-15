@@ -1,7 +1,7 @@
 import { COS, SIN, type Rect } from "./core";
 import { modelRect } from "./registry";
 import { fontsReady } from "./render";
-import { canvasAtLeast, drawGroup, sharedCanvas, type Placed, type Slab, type Turn } from "./view";
+import { canvasAtLeast, drawGroup, ELEVATION, sharedCanvas, type Placed, type Slab, type Turn } from "./view";
 
 /*
  * Browser only. A live region is an <svg> with a 2D canvas laid over it. The
@@ -10,6 +10,10 @@ import { canvasAtLeast, drawGroup, sharedCanvas, type Placed, type Slab, type Tu
  * WebGL renderer draws them in 3D and the result is copied onto the canvas.
  * Plain 2D canvases have no limit on how many a page may have; WebGL ones do.
  *
+ * A region can also be a world: an element holding several svgs, its canvas
+ * laid over all of them, so their pieces stand on one ground, seen by one
+ * camera, in the element's own pixels.
+ *
  * Each region has a camera that swings round its groups of pieces on an arc,
  * following the pointer: further left, right, up or down, as the pointer is
  * across the window from the region. A group is everything under one
@@ -17,20 +21,19 @@ import { canvasAtLeast, drawGroup, sharedCanvas, type Placed, type Slab, type Tu
  */
 
 const DEGREES = Math.PI / 180;
-/** How far the camera swings round the group, at most, either way. */
-const MAX_YAW = 35 * DEGREES;
+/** How far the camera swings round the group, at most, either way: from its rest at 45° round, only a little. */
+const MAX_YAW = 6 * DEGREES;
 /**
  * How high the camera may look down from, above the ground: no lower than
  * LOWEST, with the pointer at the bottom, and no higher than HIGHEST, with it
- * at the top. At rest it is at the isometric angle, about 35°.
+ * at the top. At rest it is at ELEVATION, 45°.
  */
-const LOWEST = 28 * DEGREES;
-const HIGHEST = 42 * DEGREES;
-const ISOMETRIC = Math.asin(1 / Math.sqrt(3));
+const LOWEST = 42 * DEGREES;
+const HIGHEST = 48 * DEGREES;
 /** How quickly the camera catches up with the pointer, each frame. */
 const EASE = 0.15;
 
-export type Region = { svg: SVGSVGElement; canvas: HTMLCanvasElement; dirty: boolean; turn: Turn | null };
+export type Region = { host: Element; canvas: HTMLCanvasElement; dirty: boolean; turn: Turn | null };
 
 const regions = new Set<Region>();
 let pointer: { x: number; y: number } | null = null;
@@ -66,9 +69,10 @@ function start() {
   });
 }
 
-export function addRegion(svg: SVGSVGElement, canvas: HTMLCanvasElement): Region {
+/** A region of pieces drawn live: an svg, or a world, an element with svgs inside. */
+export function addRegion(host: Element, canvas: HTMLCanvasElement): Region {
   start();
-  const region: Region = { svg, canvas, dirty: true, turn: null };
+  const region: Region = { host, canvas, dirty: true, turn: null };
   regions.add(region);
   schedule();
   return region;
@@ -84,7 +88,7 @@ function tick() {
   let again = false;
   for (const r of regions) {
     // CSS animations inside the svg, such as a piece growing under the mouse, move pieces without telling anyone.
-    const moving = r.svg.getAnimations({ subtree: true }).length > 0;
+    const moving = r.host.getAnimations({ subtree: true }).length > 0;
     if (!r.dirty && !moving) continue;
     r.dirty = drawRegion(r);
     // Keep drawing while anything moves: each frame of a transition is a new place.
@@ -93,10 +97,10 @@ function tick() {
   if (again) schedule();
 }
 
-/** The opacity the svg gives an element, from it up to the svg. */
-function opacityIn(el: Element, svg: SVGSVGElement) {
+/** The opacity the region gives an element, from it up to the region's own element. */
+function opacityIn(el: Element, host: Element) {
   let o = 1;
-  for (let e: Element | null = el; e && e !== svg; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
+  for (let e: Element | null = el; e && e !== host; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
   return o;
 }
 
@@ -104,24 +108,51 @@ function opacityIn(el: Element, svg: SVGSVGElement) {
 const ground = (x: number, y: number) => ({ u: (y / SIN + x / COS) / 2, v: (y / SIN - x / COS) / 2 });
 
 /** Where the pointer says the camera should be, for a region. */
-function aim(svg: SVGSVGElement): Turn {
+function aim(host: Element): Turn {
   if (!pointer) return { yaw: 0, pitch: 0 };
-  const box = svg.getBoundingClientRect();
+  const box = host.getBoundingClientRect();
   const across = (pointer.x - (box.left + box.width / 2)) / (window.innerWidth / 2);
   const down = (pointer.y - (box.top + box.height / 2)) / (window.innerHeight / 2);
   const clamp = (n: number) => Math.max(-1, Math.min(1, n));
   const up = -clamp(down);
-  return { yaw: MAX_YAW * clamp(across), pitch: up * (up > 0 ? HIGHEST - ISOMETRIC : ISOMETRIC - LOWEST) };
+  return { yaw: MAX_YAW * clamp(across), pitch: up * (up > 0 ? HIGHEST - ELEVATION : ELEVATION - LOWEST) };
 }
 
 /** Draws every group in the region. Says whether the camera is still swinging, so it must be drawn again. */
 function drawRegion(region: Region): boolean {
-  const { svg, canvas } = region;
-  const cssW = svg.clientWidth;
-  const cssH = svg.clientHeight;
-  const origin = svg.querySelector<SVGGElement>("[data-origin]");
-  const root = origin?.getCTM();
+  const { host, canvas } = region;
+  const world = !(host instanceof SVGSVGElement);
+  const cssW = host.clientWidth;
+  const cssH = host.clientHeight;
+  // An svg works in its own units; a world in its pixels, from its top-left corner.
+  const origin = world ? null : host.querySelector<SVGGElement>("[data-origin]");
+  const box = host.getBoundingClientRect();
+  const root = world ? new DOMMatrix([1, 0, 0, 1, 0, 0]) : origin?.getCTM();
   if (!cssW || !cssH || !root) return false;
+  const toUnits = root.inverse();
+  const fromScreen = new DOMMatrix([1, 0, 0, 1, -box.left, -box.top]);
+  /** From an element's own units to the region's. */
+  const toRegion = (el: SVGGraphicsElement) => {
+    if (!world) {
+      const ctm = el.getCTM();
+      return ctm && toUnits.multiply(ctm);
+    }
+    const ctm = el.getScreenCTM();
+    return ctm && fromScreen.multiply(ctm);
+  };
+  /** How many of the region's units an svg unit is, where the element is: lifts are in its svg's units. */
+  const units = new Map<SVGSVGElement | null, number>();
+  const unitOf = (el: SVGElement) => {
+    if (!world) return 1;
+    const svg = el.ownerSVGElement;
+    let u = units.get(svg);
+    if (u === undefined) {
+      const o = svg?.querySelector<SVGGElement>(":scope > [data-origin]");
+      u = (o && toRegion(o)?.a) || 1;
+      units.set(svg, u);
+    }
+    return u;
+  };
 
   // The canvas reaches past the svg on every side, for things the camera swings out of it.
   const room = Math.round(Math.max(16, Math.min(140, 0.3 * Math.max(cssW, cssH))));
@@ -134,30 +165,36 @@ function drawRegion(region: Region): boolean {
     Object.assign(canvas.style, { left: `${-room}px`, top: `${-room}px`, width: `${cssW + 2 * room}px`, height: `${cssH + 2 * room}px` });
   }
   // What the whole canvas shows, in the svg's own units.
-  const toUnits = root.inverse();
   const view: Rect = { x: (-room - root.e) / root.a, y: (-room - root.f) / root.d, width: (cssW + 2 * room) / root.a, height: (cssH + 2 * room) / root.d };
 
   // The camera eases towards where the pointer says it should be.
-  const target = aim(svg);
+  const target = aim(host);
   const now = region.turn ?? target;
   const turn = { yaw: now.yaw + (target.yaw - now.yaw) * EASE, pitch: now.pitch + (target.pitch - now.pitch) * EASE };
   const swinging = Math.abs(target.yaw - turn.yaw) + Math.abs(target.pitch - turn.pitch) > 0.002;
   region.turn = swinging ? turn : target;
 
   // Gather the groups, in the order they come.
-  const groups = new Map<string, { placed: Placed[]; floor: Slab | null }>();
+  const groups = new Map<string, { placed: Placed[]; floor: Slab | null; room: Rect | null }>();
+  /** The room a group keeps to on screen ([data-room], "x y width height" in its own units), in the svg's units. */
+  const roomOf = (owner: SVGGraphicsElement | null): Rect | null => {
+    const spec = owner?.getAttribute("data-room");
+    const m = spec ? toRegion(owner!) : null;
+    if (!spec || !m) return null;
+    const [x, y, w, h] = spec.split(" ").map(Number);
+    return { x: m.a * x + m.e, y: m.d * y + m.f, width: m.a * w, height: m.d * h };
+  };
   const groupOf = (el: Element) => {
-    const name = el.closest("[data-group]")?.getAttribute("data-group") ?? "";
+    const owner = el.closest<SVGGraphicsElement>("[data-group]");
+    const name = owner?.getAttribute("data-group") ?? "";
     let g = groups.get(name);
-    if (!g) groups.set(name, (g = { placed: [], floor: null }));
+    if (!g) groups.set(name, (g = { placed: [], floor: null, room: roomOf(owner) }));
     return g;
   };
-  for (const el of svg.querySelectorAll<SVGGraphicsElement>("rect[data-piece], polygon[data-floor]")) {
-    const ctm = el.getCTM();
-    const opacity = ctm ? opacityIn(el, svg) : 0;
-    if (!ctm || opacity < 0.01) continue;
-    // From the element's own units to the svg's.
-    const m = toUnits.multiply(ctm);
+  for (const el of host.querySelectorAll<SVGGraphicsElement>("rect[data-piece], polygon[data-floor]")) {
+    const m = toRegion(el);
+    const opacity = m ? opacityIn(el, host) : 0;
+    if (!m || opacity < 0.01) continue;
     if (el instanceof SVGPolygonElement) {
       const corners = [...el.points].map((p) => ground(m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f));
       groupOf(el).floor = {
@@ -165,7 +202,7 @@ function drawRegion(region: Region): boolean {
         u1: Math.max(...corners.map((c) => c.u)),
         v0: Math.min(...corners.map((c) => c.v)),
         v1: Math.max(...corners.map((c) => c.v)),
-        edge: Number(el.dataset.floor),
+        edge: Number(el.dataset.floor) * unitOf(el),
       };
       continue;
     }
@@ -174,11 +211,28 @@ function drawRegion(region: Region): boolean {
     // The placeholder's corner is the picture's corner: back to the model's own origin, on the ground.
     const r = modelRect(id);
     // Raised (by the CSS property --lift, in the svg's units), it stands on top of something, not further back.
-    const lift = parseFloat(getComputedStyle(el).getPropertyValue("--lift")) || 0;
-    const at = ground(m.e - r.x * scale, m.f - r.y * scale + lift);
+    const style = getComputedStyle(el);
+    // A part of a bigger piece rises (--rise) above where the bigger piece stands.
+    const lift = ((parseFloat(style.getPropertyValue("--lift")) || 0) + (parseFloat(style.getPropertyValue("--rise")) || 0)) * unitOf(el);
+    // Tipped (by --spin, in degrees), as a balance's beam is.
+    const spin = parseFloat(style.getPropertyValue("--spin")) || 0;
+    // Turned about the upright (by --turn, in degrees), as a spinning ring is.
+    const turn = parseFloat(style.getPropertyValue("--turn")) || 0;
+    let at = ground(m.e - r.x * scale, m.f - r.y * scale + lift);
+    // Turned with a bigger piece ([data-pivot], the point "x y" in its own units): about that piece's middle, not its own.
+    const pivot = turn ? el.closest<SVGGraphicsElement>("[data-pivot]") : null;
+    const p = pivot && host.contains(pivot) ? toRegion(pivot) : null;
+    if (pivot && p) {
+      const [px, py] = pivot.getAttribute("data-pivot")!.split(" ").map(Number);
+      const c = ground(p.a * px + p.c * py + p.e, p.b * px + p.d * py + p.f + (parseFloat(getComputedStyle(pivot).getPropertyValue("--lift")) || 0) * unitOf(pivot));
+      const t = (turn * Math.PI) / 180;
+      const du = at.u - c.u;
+      const dv = at.v - c.v;
+      at = { u: c.u + du * Math.cos(t) + dv * Math.sin(t), v: c.v - du * Math.sin(t) + dv * Math.cos(t) };
+    }
     const marker = el.nextElementSibling;
     const wrapped = !!marker?.classList.contains("wrapper") && getComputedStyle(marker).display !== "none";
-    groupOf(el).placed.push({ id, u: at.u, v: at.v, scale, wrapper: wrapped ? "show" : "hide", lift, opacity: opacity > 0.99 ? 1 : opacity });
+    groupOf(el).placed.push({ id, u: at.u, v: at.v, scale, wrapper: wrapped ? "show" : "hide", lift, spin, turn, opacity: opacity > 0.99 ? 1 : opacity });
   }
 
   canvasAtLeast(width, height);
@@ -186,7 +240,9 @@ function drawRegion(region: Region): boolean {
     // See-through pieces last, so what is behind them is already drawn.
     g.placed.sort((a, b) => (b.opacity ?? 1) - (a.opacity ?? 1));
   }
-  for (const g of groups.values()) drawGroup(g.placed, g.floor, view, { x: 0, y: 0, width, height }, region.turn);
+  // The svg's own box, in its units: the room a group may move into to stay in sight.
+  const inside: Rect = { x: -root.e / root.a, y: -root.f / root.d, width: cssW / root.a, height: cssH / root.d };
+  for (const g of groups.values()) drawGroup(g.placed, g.floor, view, { x: 0, y: 0, width, height }, region.turn, g.room ?? inside);
 
   const source = sharedCanvas();
   const ctx = canvas.getContext("2d")!;

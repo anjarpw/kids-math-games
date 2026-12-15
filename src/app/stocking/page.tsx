@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import { biggestPlace, RANGES } from "@/game/ranges";
+import { STOCKING_TITLE } from "@/game/stocking";
 import { DEFAULT_ITEM_SET as items } from "@/items";
 import { ArtView } from "@/components/art";
 import { Menu, MenuChoice } from "@/components/menu";
 
-export const metadata: Metadata = { title: items.title };
+export const metadata: Metadata = { title: STOCKING_TITLE };
 
 export default function StockingRanges() {
   return (
     <Menu
-      title={items.title}
+      title={STOCKING_TITLE}
       fact={`10 ${items.ones.plural} = 1 ${items.tens.name}. 10 ${items.tens.plural} = 1 ${items.hundreds.name}.`}
       back={{ href: "/", label: "Games" }}
       footnote={items.footnote}

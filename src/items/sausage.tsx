@@ -5,7 +5,6 @@ export const sausage = crateSet(
   {
     id: "sausage",
     subject: "sausages",
-    title: "Sausage Count",
     footnote: "*Not for the barbecue. Please do not grill the screen.",
     names: {
       ones: { name: "sausage", plural: "sausages", description: "A sausage is the smallest piece." },

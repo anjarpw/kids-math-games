@@ -63,3 +63,6 @@ export function check(target: number, tray: Counts, names: Names): Verdict {
   }
   return { solved: false, message: "Count again." };
 }
+
+/** The headline of the stocking game's screens. */
+export const STOCKING_TITLE = "Stock the Chocolate";

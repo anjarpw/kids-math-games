@@ -5,7 +5,6 @@ export const milk = crateSet(
   {
     id: "milk",
     subject: "milk",
-    title: "Milk Count",
     footnote: "*Cows were not bothered. Please do not shake the screen.",
     names: {
       ones: { name: "carton", plural: "cartons", description: "A carton is the smallest piece." },

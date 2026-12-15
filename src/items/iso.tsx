@@ -4,9 +4,9 @@ export const SIN = 0.5;
 /** Where a point lands on screen. */
 export const pos = (u: number, v: number, z: number) => ({ x: (u - v) * COS, y: (u + v) * SIN - z });
 
-/* The tray's surface: a flat slab the pieces stand on. */
-const FLOOR_EDGE = 8; // how thick the slab looks
-const FLOOR_MARGIN = 12; // floor showing round the outside pieces
+/* The ground the pieces stand on: no slab, and only a sliver round the outside pieces, so the kinds stand close together. */
+const FLOOR_EDGE = 0;
+const FLOOR_MARGIN = 2;
 
 /** How one kind of piece stands on the floor. */
 export type Footing = {
@@ -52,25 +52,12 @@ export function floorGrid(across: number, piece: Footing, gap: number) {
   const top = Math.min(...corners.map((c) => c.y), ...tops.map((t) => t.y));
   const right = Math.max(...corners.map((c) => c.x), ...tops.map((t) => t.x + piece.size.width));
   const bottom = Math.max(...corners.map((c) => c.y), ...tops.map((t) => t.y + piece.size.height));
-  const pt = (u: number, v: number, z = 0) => {
-    const { x, y } = iso(u, v, z);
-    return `${x - left},${y - top}`;
-  };
-
   return {
     area: { width: right - left, height: bottom - top },
     position: (n: number) => {
       const o = origin(n);
       const at = iso(o.u, o.v);
       return { x: at.x + piece.offset.x - left, y: at.y + piece.offset.y - top };
-    },
-    /**
-     * The surface, as a placeholder: the live 3D drawing makes it a slab
-     * under the pieces, seen by the same camera.
-     */
-    floor: (count: number) => {
-      const [a0, a1, b0, b1] = surface(count);
-      return <polygon data-floor={FLOOR_EDGE} points={`${pt(a0, b0)} ${pt(a1, b0)} ${pt(a1, b1)} ${pt(a0, b1)}`} fill="none" />;
     },
   };
 }

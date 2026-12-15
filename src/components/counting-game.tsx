@@ -1,13 +1,13 @@
 "use client";
 
-import Link from "next/link";
+import { GameNav } from "./game-nav";
 import { useEffect, useMemo, useState } from "react";
 import { checkGuess, MAX_DIGITS } from "@/game/counting";
 import { randomTarget, type Names, type Verdict } from "@/game/stocking";
 import { findRange, type RangeId } from "@/game/ranges";
 import type { ItemSet } from "@/items";
 import { PLACES } from "@/items/types";
-import { Cat, ConfettiShower, makeConfetti, type Confetti } from "./celebration";
+import { SolvedSplash } from "./cheer-splash";
 import { FinishSplash } from "./finish-splash";
 import { TurnBadge } from "./turn-badge";
 import { useSession } from "./use-session";
@@ -30,7 +30,6 @@ export function CountingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
   const [target, setTarget] = useState(() => randomTarget(range));
   const [typed, setTyped] = useState("");
   const [verdict, setVerdict] = useState<Verdict | null>(null);
-  const [confetti, setConfetti] = useState<Confetti | null>(null);
   const [points, setPoints] = useState(0);
 
   const solved = verdict?.solved ?? false;
@@ -54,14 +53,12 @@ export function CountingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
     setVerdict(result);
     if (result.solved) {
       setPoints(session.solve());
-      setConfetti(makeConfetti());
     } else {
       session.miss();
     }
   }
 
   function newRound() {
-    setConfetti(null);
     setTarget(randomTarget(range, target));
     setTyped("");
     setVerdict(null);
@@ -93,11 +90,9 @@ export function CountingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
   return (
     <main className="game play">
       <header>
-        <Link href="/counting/" className="back">
-          {range.min} to {range.max}
-        </Link>
+        <GameNav game="counting" />
         <h1 className="title">Count the {items.subject}</h1>
-        <TurnBadge turn={session.turn} score={session.score} />
+        <TurnBadge turn={session.turn} score={session.score} level={`${range.min} to ${range.max}`} />
       </header>
 
       <div className="board board-table">
@@ -105,7 +100,6 @@ export function CountingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
       </div>
 
       <div className="cheer">
-        {solved && <Cat />}
         <p className={`message${solved ? " message-solved" : ""}`} role="status">
           {solved ? `Meow! ${verdict?.message} +${points} ★` : (verdict?.message ?? `How many? Count the ${items.subject}!`)}
         </p>
@@ -150,7 +144,12 @@ export function CountingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
         </div>
       </div>
 
-      {solved && confetti && !session.finished && <ConfettiShower pieces={confetti} />}
+      {solved && !session.finished && (
+        <SolvedSplash message={verdict?.message ?? ""} points={points} next={session.lastTurn ? "Finish" : "Next number"} onNext={next}>
+          <NumberParts target={target} places={range.places} />
+          <PieceCounts items={items} target={target} places={range.places} />
+        </SolvedSplash>
+      )}
 
       {session.finished && <FinishSplash score={session.score} onAgain={playAgain} menuHref="/counting/" />}
     </main>

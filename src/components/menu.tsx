@@ -8,6 +8,9 @@ export function Menu({ title, fact, back, footnote, children }: { title: string;
     <main className="game menu">
       {back && (
         <Link href={back.href} className="back menu-back">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M14.5 5 7.5 12l7 7" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
           {back.label}
         </Link>
       )}
