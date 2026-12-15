@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: #f3f4f7;
+  font-family: "Nunito Variable", system-ui, sans-serif;
+  font-weight: 900;
+  overscroll-behavior: none;
+  /* Every screen is made to fit the window, so the page never scrolls. */
+  overflow: hidden;
+}

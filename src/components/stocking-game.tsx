@@ -1,0 +1,319 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useRef, useState, type PointerEvent } from "react";
+import {
+  check,
+  countLabel,
+  emptyTray,
+  MAX_ON_TRAY,
+  randomTarget,
+  split,
+  VALUE,
+  type Counts,
+  type Names,
+  type Verdict,
+} from "@/game/stocking";
+import { findRange, type RangeId } from "@/game/ranges";
+import { DEFAULT_ITEM_SET, type ItemSet } from "@/items";
+import { PLACES, type Place } from "@/items/types";
+import { ArtView } from "./art";
+import { Cat, ConfettiShower, makeConfetti, type Confetti } from "./celebration";
+import { ArrivalFlight, type Arrival } from "./arrival";
+import { AssemblyLayer, type Assembly } from "./assembly";
+import { TrayArea } from "./tray-area";
+import "./game.css";
+
+type Source = "shelf" | "tray";
+type Drag = {
+  place: Place;
+  from: Source;
+  pointerId: number;
+  startX: number;
+  startY: number;
+  x: number;
+  y: number;
+  moved: boolean;
+  button: Element;
+};
+
+/** The stocking game in one number range. It picks a number at random, so it only runs in the browser. */
+export function StockingGame({ rangeId, items = DEFAULT_ITEM_SET }: { rangeId: RangeId; items?: ItemSet }) {
+  const range = findRange(rangeId)!;
+  const names = useMemo(
+    () => Object.fromEntries(PLACES.map((p) => [p, { one: items[p].name, many: items[p].plural }])) as Names,
+    [items],
+  );
+
+  const [target, setTarget] = useState(() => randomTarget(range));
+  const [tray, setTrayState] = useState(emptyTray);
+  // The latest tray, for timers and animations that finish after a render.
+  const trayNow = useRef(tray);
+  function setTray(next: Counts) {
+    trayNow.current = next;
+    setTrayState(next);
+  }
+
+  // Ten pieces turning into one of the next place. The new piece already has
+  // its spot on the tray, hidden until the animation has built it there.
+  const [assembly, setAssembly] = useState<(Assembly & { up: Place }) | null>(null);
+  const [hidden, setHidden] = useState<{ place: Place; n: number } | null>(null);
+  const pause = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Pieces flying from a button to their spots, which stay hidden until they land.
+  const [arrivals, setArrivals] = useState<Arrival[]>([]);
+  const arrivalsNow = useRef<Arrival[]>([]);
+  const nextArrival = useRef(0);
+  function setArrivalList(next: Arrival[]) {
+    arrivalsNow.current = next;
+    setArrivals(next);
+  }
+  const hiddenIn = (place: Place) => [
+    ...arrivals.filter((a) => a.place === place).map((a) => a.n),
+    ...(hidden?.place === place ? [hidden.n] : []),
+  ];
+  const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const trayRef = useRef<HTMLDivElement>(null);
+
+
+  const [confetti, setConfetti] = useState<Confetti | null>(null);
+
+  const solved = verdict?.solved ?? false;
+
+  function checkAnswer() {
+    const result = check(target, tray, names);
+    setVerdict(result);
+    if (result.solved) setConfetti(makeConfetti());
+  }
+
+  function newRound() {
+    stopRegrouping();
+    setConfetti(null);
+    setTarget(randomTarget(range, target));
+    setTray(emptyTray());
+    setVerdict(null);
+  }
+
+  /** Adds or takes away one piece. An added piece flies in from `from`, if given. */
+  function change(place: Place, by: 1 | -1, from?: DOMRect | null) {
+    if (assembly || hidden || pause.current) return;
+    const flying = arrivalsNow.current.filter((a) => a.place === place);
+    // A piece cannot be taken away while one is still on its way in.
+    if (by === -1 && flying.length > 0) return;
+    const t = trayNow.current;
+    const count = Math.min(MAX_ON_TRAY[place], Math.max(0, t[place] + by));
+    if (count === t[place]) return;
+    setTray({ ...t, [place]: count });
+    setVerdict(null);
+    if (by === 1 && from) {
+      nextArrival.current += 1;
+      setArrivalList([...arrivalsNow.current, { id: nextArrival.current, place, n: t[place], from }]);
+    } else if (by === 1) {
+      regroupSoon(place);
+    }
+  }
+
+  function landArrival(id: number) {
+    const arrived = arrivalsNow.current.find((a) => a.id === id);
+    const rest = arrivalsNow.current.filter((a) => a.id !== id);
+    setArrivalList(rest);
+    // Group ten only once every piece on its way to that place has landed.
+    if (arrived && !rest.some((a) => a.place === arrived.place)) regroupSoon(arrived.place);
+  }
+
+  function stopRegrouping() {
+    if (pause.current) clearTimeout(pause.current);
+    pause.current = null;
+    setArrivalList([]);
+    setAssembly(null);
+    setHidden(null);
+  }
+
+  /** If there are ten of a piece, turn them into one of the next, after a short look. */
+  function regroupSoon(place: Place) {
+    const up = place === "ones" ? "tens" : place === "tens" ? "hundreds" : null;
+    const t = trayNow.current;
+    if (!up || !(range.places as readonly Place[]).includes(up) || t[place] < 10 || t[up] >= MAX_ON_TRAY[up]) return;
+    pause.current = setTimeout(() => {
+      pause.current = null;
+      // Where the ten smaller pieces are, before they leave the tray.
+      const pieces = [...document.querySelectorAll(`.column-${place} [data-n]`)]
+        .sort((a, b) => Number(a.getAttribute("data-n")) - Number(b.getAttribute("data-n")))
+        .slice(-10)
+        .map((el) => el.querySelector("[data-box]")!.getBoundingClientRect());
+      const now = trayNow.current;
+      const n = now[up];
+      setTray({ ...now, [place]: now[place] - 10, [up]: n + 1 });
+      setHidden({ place: up, n });
+      // After that render, the new piece has its spot: start the animation there.
+      requestAnimationFrame(() => {
+        const spot = document.querySelector(`.column-${up} [data-n="${n}"] [data-box]`);
+        if (!spot) return land();
+        setAssembly({ smaller: items[place], bigger: items[up], pieces, whole: spot.getBoundingClientRect(), isReversed: true, up });
+      });
+    }, 350);
+  }
+
+  function land() {
+    const up = assembly?.up;
+    setAssembly(null);
+    setHidden(null);
+    if (up) regroupSoon(up);
+  }
+
+  function updateDrag(next: Drag | null) {
+    dragRef.current = next;
+    setDrag(next);
+  }
+
+  /** Pointer handlers shared by the shelf pieces and the pieces on the tray. */
+  function draggable(place: Place, from: Source) {
+    // Where the piece's picture is on a button, for it to fly from.
+    const pictureOf = (el: Element | null) => el?.querySelector(".art")?.getBoundingClientRect() ?? null;
+    const tap = (button: Element | null) => (from === "shelf" ? change(place, 1, pictureOf(button)) : change(place, -1));
+    return {
+      onPointerDown(e: PointerEvent<HTMLButtonElement>) {
+        if (solved || dragRef.current || e.button !== 0) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const { clientX: x, clientY: y, pointerId } = e;
+        updateDrag({ place, from, pointerId, startX: x, startY: y, x, y, moved: false, button: e.currentTarget });
+      },
+      onPointerMove(e: PointerEvent) {
+        const d = dragRef.current;
+        if (!d || d.pointerId !== e.pointerId) return;
+        const moved = d.moved || Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 8;
+        updateDrag({ ...d, x: e.clientX, y: e.clientY, moved });
+      },
+      onPointerUp(e: PointerEvent) {
+        const d = dragRef.current;
+        if (!d || d.pointerId !== e.pointerId) return;
+        // A dropped piece flies on from where it was let go.
+        const dropped = pictureOf(document.querySelector(".ghost"));
+        updateDrag(null);
+        if (!d.moved) return tap(d.button);
+        const box = trayRef.current!.getBoundingClientRect();
+        const onTray =
+          e.clientX >= box.left && e.clientX <= box.right &&
+          e.clientY >= box.top && e.clientY <= box.bottom;
+        if (d.from === "shelf" && onTray) change(d.place, 1, dropped);
+        if (d.from === "tray" && !onTray) change(d.place, -1);
+      },
+      onPointerCancel: () => updateDrag(null),
+      // Keyboard activation arrives as a click with no pointer (detail 0).
+      onClick(e: { detail: number; currentTarget: Element }) {
+        if (e.detail === 0 && !solved) tap(e.currentTarget);
+      },
+    };
+  }
+
+  const digits = split(target);
+  const columns = range.places.map((p) => `minmax(0, ${items[p].area.width}fr)`).join(" ");
+
+  return (
+    <main className="game play">
+      <header>
+        <Link href="/stocking/" className="back">
+          {range.min} to {range.max}
+        </Link>
+        <h1 className="title">{items.title}</h1>
+      </header>
+
+      {/* Each digit sits above the column of pieces that it counts. */}
+      <div className="board" style={{ gridTemplateColumns: columns }}>
+        <p className="sr-only" aria-live="polite">
+          Make {target}
+        </p>
+        {range.places.map((place) => (
+          <span key={place} className={`digit digit-${place}`} aria-hidden="true">
+            {digits[place]}
+          </span>
+        ))}
+        <div
+          ref={trayRef}
+          className={`tray${drag?.from === "shelf" && drag.moved ? " tray-ready" : ""}${solved ? " tray-solved" : ""}`}
+          style={{ gridTemplateColumns: "subgrid" }}
+        >
+          {range.places.map((place) => (
+              <div key={place} data-count={tray[place]} className={`column column-${place}`} role="group" aria-label={`${countLabel(names, place, tray[place])} on the tray`}>
+                {tray[place] > 0 && (
+                  <button type="button" className="placed" disabled={solved} aria-label={`Take away 1 ${names[place].one}`} {...draggable(place, "tray")}>
+                    <TrayArea item={items[place]} count={tray[place]} hidden={hiddenIn(place)} />
+                  </button>
+                )}
+              </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="cheer">
+        {solved && <Cat />}
+        <p className={`message${solved ? " message-solved" : ""}`} role="status">
+          {solved ? `Meow! ${verdict?.message}` : (verdict?.message ?? "Make this number! Drag or tap.")}
+        </p>
+      </div>
+
+      <div className="controls">
+        <div className="shelf">
+          {range.places.map((place) => (
+            <div key={place} className={`slot${items[place].zoom ? " slot-zoom" : ""}`}>
+              <button
+                type="button"
+                className={`source source-${place}`}
+                disabled={solved}
+                aria-label={`Add 1 ${names[place].one}`}
+                title={items[place].description}
+                {...draggable(place, "shelf")}
+              >
+                <ArtView item={items[place]} className={`art-${place}`} />
+                <span>
+                  {names[place].one} = {VALUE[place]}
+                </span>
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <div className="actions">
+          {solved ? (
+            <button type="button" className="primary" onClick={newRound}>
+              Next number
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  stopRegrouping();
+                  setTray(emptyTray());
+                  setVerdict(null);
+                }}
+              >
+                Empty tray
+              </button>
+              <button type="button" className="primary" onClick={checkAnswer} disabled={!!assembly || !!hidden || arrivals.length > 0}>
+                Check
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {arrivals.map((a) => (
+        <ArrivalFlight key={a.id} arrival={a} item={items[a.place]} onLanded={landArrival} />
+      ))}
+
+      {assembly && <AssemblyLayer assembly={assembly} onDone={land} />}
+
+      {solved && confetti && <ConfettiShower pieces={confetti} />}
+
+      {drag?.moved && (
+        <div className="ghost" style={{ left: drag.x, top: drag.y }}>
+          <ArtView item={items[drag.place]} className={`art-${drag.place}`} />
+        </div>
+      )}
+    </main>
+  );
+}

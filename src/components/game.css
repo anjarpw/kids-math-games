@@ -1,0 +1,289 @@
+/* Colours, type, spacing and radii come from the "Math Posters" design system,
+   "road" theme. Its table colours are only for times tables, so none are used. */
+.game {
+  --ground: #f3f4f7;
+  --ink: #1b2a4e;
+  --title: #2a55c9;
+  --title-shadow: #c8d4f4;
+  --surface: #ffffff;
+  --on-surface: #1f1430;
+  --bubble-ink: #2e1a47;
+
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-10: 10px;
+  --space-14: 14px;
+  --space-16: 16px;
+  --space-24: 24px;
+
+  --radius-cell: 12px;
+  --radius-chip: 16px;
+  --radius-board: 24px;
+  --radius-bubble: 28px;
+
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 880px;
+  height: 100dvh;
+  margin: 0 auto;
+  padding: max(var(--space-14), env(safe-area-inset-top)) max(var(--space-16), env(safe-area-inset-right))
+    max(var(--space-14), env(safe-area-inset-bottom)) max(var(--space-16), env(safe-area-inset-left));
+  color: var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.game button {
+  font: inherit;
+  color: var(--on-surface);
+  background: var(--surface);
+  border: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.game button:disabled { cursor: default; }
+.game button:focus-visible { outline: 3px solid var(--title); outline-offset: 2px; }
+
+/* Bangers is for headlines only, always with the hard offset shadow. */
+.title {
+  font-family: Bangers, Impact, sans-serif;
+  font-weight: 400;
+  font-size: clamp(2.5rem, 9dvh, 72px);
+  line-height: 1;
+  letter-spacing: 2px;
+  text-align: center;
+  color: var(--title);
+  text-shadow: 5px 5px 0 var(--title-shadow);
+}
+
+.art { display: block; overflow: visible; pointer-events: none; }
+
+/* Level menu */
+/* Menus shrink with the window's height, so they always fit without scrolling. */
+.menu { align-items: center; justify-content: center; gap: clamp(2px, 1.2dvh, var(--space-10)); text-align: center; overflow: hidden; }
+.menu .title { font-size: min(13vw, clamp(2.25rem, 11dvh, 90px)); letter-spacing: 3px; }
+.fact { font-size: clamp(16px, 3.2dvh, 22px); line-height: 1.35; }
+.levels { display: grid; gap: clamp(6px, 1.8dvh, var(--space-14)); width: min(100%, 24rem); margin-top: clamp(4px, 2dvh, var(--space-16)); }
+.game .level {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  grid-template-rows: auto auto auto;
+  align-items: center;
+  column-gap: var(--space-16);
+  padding: clamp(6px, 1.8dvh, var(--space-14)) var(--space-24);
+  border-radius: var(--radius-board);
+  background: var(--surface);
+  color: var(--on-surface);
+  text-align: left;
+}
+.level > .art, .level-art { grid-row: span 3; justify-self: center; }
+.level-art { width: 4.5rem; height: 3rem; border-radius: var(--radius-chip); background: var(--ground); }
+a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
+.level-soon { opacity: 0.55; }
+.game a.back { display: inline-flex; align-items: center; background: var(--surface); }
+.menu-back { position: absolute; top: max(var(--space-14), env(safe-area-inset-top)); left: max(var(--space-16), env(safe-area-inset-left)); }
+.menu { position: relative; }
+.level .art { width: 4.5rem; max-height: clamp(2.5rem, 9dvh, 4.5rem); }
+.level-description { grid-column: 2; font-size: clamp(14px, 2.6dvh, 17px); line-height: 1.35; font-weight: 700; }
+.level-name { font-size: clamp(18px, 3.6dvh, 24px); line-height: 1.3; align-self: end; }
+.level-range { font-size: clamp(15px, 3dvh, 20px); line-height: 1.35; align-self: start; }
+.footnote { margin-top: clamp(4px, 2.5dvh, var(--space-24)); font-size: 17px; line-height: 23px; font-weight: 700; }
+
+/* Play screen */
+.play { gap: var(--space-10); }
+.play header { display: grid; grid-template-columns: 8rem 1fr 8rem; align-items: center; }
+.game .back { justify-self: start; white-space: nowrap; min-height: 2.75rem; padding: 0 var(--space-16); border-radius: var(--radius-chip); font-size: 17px; }
+
+.board { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); column-gap: var(--space-10); }
+.digit { text-align: center; font-size: clamp(3.5rem, 11dvh, 90px); line-height: 1; padding-bottom: var(--space-4); }
+
+.tray {
+  grid-column: 1 / -1;
+  display: grid;
+  min-height: 0;
+  column-gap: var(--space-10);
+}
+.tray-ready .column { box-shadow: 0 0 0 6px var(--title-shadow); }
+.column {
+  display: flex;
+  /* Pieces rest on the floor of the tray. */
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 0;
+  padding: var(--space-10);
+  background: var(--surface);
+  border-radius: var(--radius-board);
+}
+.game .placed { display: flex; width: 100%; height: 100%; padding: 0; background: none; border-radius: var(--radius-cell); touch-action: none; }
+.area { display: block; width: 100%; height: 100%; }
+
+.tray-solved .area { animation: hop 0.5s ease-out; transform-origin: bottom; }
+@keyframes hop { 40% { transform: translateY(-10px); } }
+
+/* The cat that cheers a right answer, beside the speech bubble. */
+.cheer { position: relative; display: flex; justify-content: center; align-items: flex-end; }
+.cat {
+  position: absolute;
+  bottom: -4px;
+  right: calc(50% + min(42%, 15rem));
+  width: 6.5rem;
+  pointer-events: none;
+  animation: pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  transform-origin: bottom center;
+}
+.cat-paw { animation: wave 0.6s ease-in-out 0.4s 3 alternate; transform-origin: 84px 80px; }
+@keyframes pop { from { scale: 0; } }
+@keyframes wave { to { rotate: 18deg; } }
+
+.confetti { position: fixed; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; }
+.bit {
+  position: absolute;
+  top: -20px;
+  width: 10px;
+  height: 16px;
+  border-radius: 2px;
+  animation-name: fall;
+  animation-timing-function: cubic-bezier(0.3, 0.2, 0.6, 1);
+  animation-fill-mode: both;
+}
+.bit-round { width: 12px; height: 12px; border-radius: 50%; }
+@keyframes fall {
+  to { transform: translate(var(--drift), 110vh) rotate(var(--spin)); }
+}
+
+/* The speech bubble: instructions and hints. */
+.message {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  min-height: 3.5rem;
+  padding: var(--space-10) var(--space-24);
+  border-radius: var(--radius-bubble);
+  background: var(--surface);
+  color: var(--bubble-ink);
+  font-size: 24px;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+.message-solved { color: var(--title); }
+
+.controls { display: flex; flex-direction: column; gap: var(--space-10); }
+.shelf { display: flex; gap: var(--space-10); }
+.slot { flex: 1; display: flex; }
+.game .source {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  height: 7.5rem;
+  padding: var(--space-6) var(--space-4);
+  border-radius: var(--radius-board);
+  font-size: 20px;
+  line-height: 27px;
+  touch-action: none;
+}
+.game .source:active:not(:disabled) { scale: 0.96; }
+.game .source:disabled { opacity: 0.45; }
+.source .art { margin: auto 0; }
+.source .art { height: 4rem; max-width: 90%; }
+.source .art-ones { height: 2.75rem; }
+
+.actions { display: flex; gap: var(--space-10); }
+.game .actions button { min-height: 3.25rem; border-radius: var(--radius-chip); font-size: 22px; }
+.game .actions .primary { flex: 2; background: var(--title); color: var(--surface); }
+.game .actions .secondary { flex: 1; }
+
+.ghost { position: fixed; z-index: 10; translate: -50% -70%; pointer-events: none; }
+.ghost .art { height: 6rem; }
+.ghost .art-ones { height: 3.5rem; }
+
+/* Ten pieces turning into one of the next place, drawn over the page. */
+.assembly { position: fixed; inset: 0; z-index: 15; pointer-events: none; }
+.sprite { position: fixed; transform-origin: 0 0; }
+.sprite .art { width: 100%; height: 100%; overflow: visible; }
+
+/* With a mouse, the piece under the pointer grows in place, unwrapped. */
+.area { overflow: visible; }
+.enlarged { pointer-events: none; filter: drop-shadow(0 0 6px var(--title-shadow)); }
+.enlarged .wrapper { display: none; }
+.under-enlarged { opacity: 0; }
+.grow { animation: grow 0.25s ease-out; transform-box: fill-box; transform-origin: bottom center; }
+/* Starts at the piece's own size (1 / 1.5) and grows to 150%. */
+@keyframes grow { from { transform: scale(0.667); } }
+
+/* On the shelf, the piece grows in its button. */
+.source .art { transition: scale 0.25s ease-out; }
+@media (hover: hover) {
+  .slot-zoom:hover .source:not(:disabled) .art { scale: 1.5; position: relative; z-index: 2; }
+  .slot-zoom:hover .wrapper { display: none; }
+}
+
+/* Counting: everything lies together on one table top, with nothing drawn between the groups. */
+.board-table {
+  display: flex;
+  min-height: 0;
+  padding: var(--space-10);
+  border-radius: var(--radius-board);
+  background:
+    radial-gradient(ellipse at 50% 30%, #d9a066 0%, #c58848 70%, #b57638 100%);
+  box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.12);
+}
+.table-scene { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
+.table-shadow { fill: rgba(60, 30, 10, 0.28); }
+
+/* The number typed so far, and the keys to type it with. */
+.answer {
+  align-self: center;
+  min-width: 7rem;
+  padding: 0 var(--space-24);
+  border-radius: var(--radius-chip);
+  background: var(--surface);
+  color: var(--bubble-ink);
+  text-align: center;
+  font-size: clamp(2.5rem, 7dvh, 4rem);
+  line-height: 1.2;
+}
+.answer-solved { color: var(--title); }
+.keypad { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-6); }
+.game .key { min-height: 3rem; border-radius: var(--radius-chip); font-size: 26px; }
+.game .key:disabled { opacity: 0.45; }
+
+/* Short windows: menu choices side by side, two to a row. */
+@media (max-height: 680px) and (min-width: 700px) {
+  .levels { grid-template-columns: 1fr 1fr; width: min(100%, 48rem); }
+}
+
+/* A phone held sideways: tray on the left, shelf and buttons on the right. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .game.play {
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: 1rem;
+  }
+  .play header { grid-column: 2; grid-row: 1; grid-template-columns: auto 1fr; gap: 0.5rem; }
+  .play .title { font-size: 1.75rem; }
+  .message { font-size: 17px; }
+  .board { grid-column: 1; grid-row: 1 / -1; }
+  .answer { font-size: 2.25rem; }
+  .game .key { min-height: 2.5rem; font-size: 22px; }
+  .message { grid-column: 2; grid-row: 2; }
+  .controls { grid-column: 2; grid-row: 3; justify-content: flex-end; }
+  .game .source { height: 6rem; font-size: 17px; white-space: nowrap; }
+  .source .art { height: 3rem; }
+  .source .art-ones { height: 2rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tray-solved .area,
+  .grow,
+  .cat,
+  .cat-paw { animation: none; }
+  .confetti { display: none; }
+}

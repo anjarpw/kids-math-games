@@ -1,0 +1,41 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import "./game.css";
+
+/** A menu screen: a headline, a fact line, a list of choices and an optional joke. */
+export function Menu({ title, fact, back, footnote, children }: { title: string; fact: string; back?: { href: string; label: string }; footnote?: string; children: ReactNode }) {
+  return (
+    <main className="game menu">
+      {back && (
+        <Link href={back.href} className="back menu-back">
+          {back.label}
+        </Link>
+      )}
+      <h1 className="title">{title}</h1>
+      <p className="fact">{fact}</p>
+      <div className="levels">{children}</div>
+      {footnote && <p className="footnote">{footnote}</p>}
+    </main>
+  );
+}
+
+/** One choice on a menu. Without `href` it is shown as not ready yet. */
+export function MenuChoice({ href, art, name, description, note }: { href?: string; art?: ReactNode; name: string; description: string; note?: string }) {
+  const body = (
+    <>
+      {art ?? <span className="level-art" />}
+      <span className="level-name">{name}</span>
+      <span className="level-description">{description}</span>
+      <span className="level-range">{href ? note : "Coming soon"}</span>
+    </>
+  );
+  return href ? (
+    <Link href={href} className="level">
+      {body}
+    </Link>
+  ) : (
+    <div className="level level-soon" aria-disabled="true">
+      {body}
+    </div>
+  );
+}
