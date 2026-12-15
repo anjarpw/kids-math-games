@@ -30,7 +30,7 @@ export function TourBoard({
   label,
   look = () => "plain",
   token = null,
-  kind = "pawn",
+  kind = "van",
   facing = 0,
   glide = true,
   still = false,

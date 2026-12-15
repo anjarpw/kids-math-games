@@ -23,9 +23,9 @@ const TOKEN_KEY = "tour-token";
 function savedToken(): TokenKind {
   try {
     const saved = localStorage.getItem(TOKEN_KEY);
-    return TOKENS.find((k) => k === saved) ?? "pawn";
+    return TOKENS.find((k) => k === saved) ?? "van";
   } catch {
-    return "pawn";
+    return "van";
   }
 }
 

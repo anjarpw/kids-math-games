@@ -9,7 +9,7 @@ import { group, paint } from "./core";
  * Each has a soft shade on the ground under it, so it stands on the board.
  */
 
-export const TOKENS = ["pawn", "unicorn", "van"] as const;
+export const TOKENS = ["van", "pawn", "unicorn"] as const;
 export type TokenKind = (typeof TOKENS)[number];
 export const TOKEN_NAMES: Record<TokenKind, string> = { pawn: "Pawn", unicorn: "Unicorn", van: "Campervan" };
 

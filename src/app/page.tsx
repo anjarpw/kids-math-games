@@ -2,7 +2,7 @@ import { GAMES } from "@/game/games";
 import { DEFAULT_ITEM_SET as items } from "@/items";
 import { ArtView } from "@/components/art";
 import { Menu, MenuChoice } from "@/components/menu";
-import { TourBoard } from "@/components/tour-board";
+import { TokenIcon } from "@/components/tour-board";
 
 export default function Home() {
   return (
@@ -21,7 +21,7 @@ export default function Home() {
             ) : game.id === "balance" ? (
               <ArtView item={items.tens} className="art-tens" />
             ) : game.id === "tour" ? (
-              <TourBoard className="art art-board" look={(n) => (n === 1 ? "start" : "plain")} />
+              <TokenIcon kind="van" className="art art-van" />
             ) : undefined
           }
           name={game.name}
