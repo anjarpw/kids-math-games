@@ -68,11 +68,16 @@ export function TableScene({ items, target }: { items: ItemSet; target: number }
       role="img"
       aria-label="Boxes, bars and chunks of chocolate lying on a table. Count them."
     >
+      {/* Every shadow lies flat on the table, under all the pieces. */}
+      <g className="table-shadows">
+        {laid.map(({ key, place, x, y }) => (
+          <g key={key} transform={`translate(${x} ${y})`}>{items[place].shadow}</g>
+        ))}
+      </g>
       {laid.map(({ key, place, x, y }) => {
-        const { componentRef: Piece, size } = items[place];
+        const { componentRef: Piece } = items[place];
         return (
           <g key={key} transform={`translate(${x} ${y})`}>
-            <ellipse className="table-shadow" cx={size.width / 2} cy={size.height - 2} rx={size.width * 0.42} ry={Math.max(4, size.height * 0.07)} />
             <Piece />
           </g>
         );

@@ -78,6 +78,11 @@ export type ArtConfig = {
    * Gets how many pieces there are, and which are not drawn yet.
    */
   floor?: (count: number, hidden: readonly number[]) => ReactNode;
+  /**
+   * The piece's shadow on a flat surface, in the same box as the art. It starts
+   * at the piece's base, so the piece stands in it rather than floating above it.
+   */
+  shadow?: ReactNode;
   /** Grow the piece on mouse hover, to make what is inside countable. */
   zoom?: boolean;
   /**

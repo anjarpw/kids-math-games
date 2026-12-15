@@ -346,7 +346,18 @@ function floorGrid(across: number, piece: Footing, gap: number) {
   };
 }
 
-const CHUNKS = floorGrid(5, { size: CHUNK, offset: CHUNK, foot: { u: CELL, v: CELL }, height: CHUNK_HEIGHT }, 10);
+/**
+ * A piece's hard shadow on a flat surface, in the box of its art: the ground it
+ * covers (u by v), stretched towards the front right as if lit from the top left.
+ * Most of it is hidden behind the piece, so the piece looks to stand on the surface.
+ */
+function groundShadow(bounds: { x: number; y: number }, scale: number, u: number, v: number, height: number) {
+  const reach = Math.min(30, Math.max(4, height * scale * 0.35)) / scale;
+  const at = (a: number, b: number) => `${((a - b) * COS - bounds.x) * scale},${((a + b) * SIN - bounds.y) * scale}`;
+  return <polygon className="table-shadow" points={`${at(0, 0)} ${at(u + reach, 0)} ${at(u + reach, v)} ${at(0, v)}`} />;
+}
+
+const CHUNKS = floorGrid(5,{ size: CHUNK, offset: CHUNK, foot: { u: CELL, v: CELL }, height: CHUNK_HEIGHT }, 10);
 const BAR_FOOT = { u: 5 * CELL * BAR_SCALE, v: 2 * CELL * BAR_SCALE };
 const BARS = floorGrid(5, { size: BAR_SIZE, offset: { x: BAR.x * BAR_SCALE, y: BAR.y * BAR_SCALE }, foot: BAR_FOOT, height: BAR_HEIGHT * BAR_SCALE }, 8);
 // Wider gaps for boxes, so tall stacks stand clear of each other.
@@ -362,6 +373,7 @@ export const chocolate: ItemSet = {
     description: "A chunk is the smallest piece.",
     positionFn: CHUNKS.position,
     size: CHUNK,
+    shadow: groundShadow(CHUNK, 1, CELL, CELL, CHUNK_HEIGHT),
     area: CHUNKS.area,
     floor: CHUNKS.floor,
   },
@@ -372,6 +384,7 @@ export const chocolate: ItemSet = {
     description: "A bar snaps into 10 chunks.",
     positionFn: BARS.position,
     size: BAR_SIZE,
+    shadow: groundShadow(BAR, BAR_SCALE, 5 * CELL, 2 * CELL, BAR_HEIGHT),
     area: BARS.area,
     floor: BARS.floor,
     zoom: true,
@@ -385,6 +398,7 @@ export const chocolate: ItemSet = {
     description: "A box is 10 bars, stacked up.",
     positionFn: BOXES.position,
     size: BOX_SIZE,
+    shadow: groundShadow(BOX, BAR_SCALE, 5 * CELL, 2 * CELL, 9 * LAYER + BAR_HEIGHT),
     area: BOXES.area,
     floor: BOXES.floor,
     zoom: true,

@@ -234,7 +234,9 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.12);
 }
 .table-scene { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
-.table-shadow { fill: rgba(60, 30, 10, 0.28); }
+/* One opacity for the whole group, so shadows that overlap do not get darker. */
+.table-shadows { opacity: 0.3; }
+.table-shadow { fill: #3c1e0a; }
 
 /* The number typed so far, and the keys to type it with. */
 .answer {
