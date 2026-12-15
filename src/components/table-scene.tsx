@@ -1,6 +1,7 @@
 import { useMemo } from "react";
+import { LiveSvg } from "@/items/3d/piece-image";
 import type { ItemSet } from "@/items";
-import { split } from "@/game/stocking";
+import { split, VALUE } from "@/game/stocking";
 import type { Place } from "@/items/types";
 
 /** The width of the table top, in drawing units. Pieces wrap into rows inside it. */
@@ -11,6 +12,29 @@ const MARGIN = 28;
 const BACK_TO_FRONT: readonly Place[] = ["hundreds", "tens", "ones"];
 
 type Laid = { key: string; place: Place; x: number; y: number };
+
+/* The key down the left: one of each piece, drawn at the same scale as the pile, with what it is worth. */
+const KEY_PAD = 20;
+const KEY_FONT = 26;
+const KEY_LINE = 40; // room for a label under its piece
+const KEY_GAP = 18;
+
+const keyLabel = (items: ItemSet, place: Place) => `${items[place].name} = ${VALUE[place]}`;
+
+function layKey(items: ItemSet, places: readonly Place[]) {
+  const shown = BACK_TO_FRONT.filter((p) => places.includes(p));
+  // Wide enough for the widest piece, and for its label (a rough width for bold text).
+  const inner = Math.max(...shown.map((p) => Math.max(items[p].size.width, keyLabel(items, p).length * KEY_FONT * 0.58)));
+  const width = inner + 2 * KEY_PAD;
+  let top = MARGIN;
+  const entries = shown.map((place) => {
+    const { width: w, height: h } = items[place].size;
+    const entry = { place, x: KEY_PAD + (inner - w) / 2, y: top + KEY_PAD, label: top + KEY_PAD + h + KEY_LINE * 0.75 };
+    top += h + KEY_LINE + KEY_GAP;
+    return entry;
+  });
+  return { entries, width, height: top - KEY_GAP + 2 * KEY_PAD + MARGIN, inner };
+}
 
 /** A steady pseudo-random number in [-1, 1], so the same pieces always lie the same way. */
 function wobble(seed: number): number {
@@ -54,28 +78,51 @@ function lay(items: ItemSet, target: number) {
 }
 
 /**
- * The chocolate for one number, lying on a table: boxes, bars and chunks together,
- * with nothing drawn between them. The count is for the player to find.
+ * The things for one number, lying on a table: the biggest packs, the middle
+ * packs and the single things together, with nothing drawn between them. The
+ * count is for the player to find. A key on the left shows one of each kind
+ * of piece in `places`, at its real size beside the pile, and what it is worth.
  */
-export function TableScene({ items, target }: { items: ItemSet; target: number }) {
+export function TableScene({ items, target, places }: { items: ItemSet; target: number; places: readonly Place[] }) {
   const { laid, height } = useMemo(() => lay(items, target), [items, target]);
+  const key = useMemo(() => layKey(items, places), [items, places]);
+  const sceneHeight = Math.max(height, key.height);
+  const keyText = key.entries.map((e) => `one ${keyLabel(items, e.place)}`).join(", ");
 
   return (
-    <svg
+    <LiveSvg
       className="table-scene"
-      viewBox={`0 0 ${TABLE_WIDTH} ${height}`}
+      viewBox={`0 0 ${key.width + TABLE_WIDTH} ${sceneHeight}`}
       preserveAspectRatio="xMidYMid meet"
       role="img"
-      aria-label={`${items.title.replace(/ Count$/, "")} lying on a table. Count them.`}
+      aria-label={`${items.title.replace(/ Count$/, "")} lying on a table. Count them. Key: ${keyText}.`}
     >
-      {laid.map(({ key, place, x, y }) => {
-        const { componentRef: Piece } = items[place];
-        return (
-          <g key={key} transform={`translate(${x} ${y})`}>
-            <Piece />
-          </g>
-        );
-      })}
-    </svg>
+      <g className="table-key">
+        <rect x={KEY_PAD / 2} y={MARGIN} width={key.width - KEY_PAD} height={key.height - 2 * MARGIN} rx={24} className="table-key-panel" />
+        {key.entries.map(({ place, x, y, label }) => {
+          const { componentRef: Piece } = items[place];
+          return (
+            <g key={place} data-group={`key-${place}`}>
+              <g transform={`translate(${x} ${y})`}>
+                <Piece />
+              </g>
+              <text x={key.width / 2} y={label} textAnchor="middle" fontSize={KEY_FONT} className="table-key-label">
+                {keyLabel(items, place)}
+              </text>
+            </g>
+          );
+        })}
+      </g>
+      <g transform={`translate(${key.width} ${(sceneHeight - height) / 2})`}>
+        {laid.map(({ key, place, x, y }) => {
+          const { componentRef: Piece } = items[place];
+          return (
+            <g key={key} transform={`translate(${x} ${y})`}>
+              <Piece />
+            </g>
+          );
+        })}
+      </g>
+    </LiveSvg>
   );
 }

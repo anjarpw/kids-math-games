@@ -100,7 +100,7 @@ export function CountingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
       </header>
 
       <div className="board board-table">
-        <TableScene items={items} target={target} />
+        <TableScene items={items} target={target} places={range.places} />
       </div>
 
       <div className="cheer">

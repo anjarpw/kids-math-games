@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type PointerEvent } from "react";
+import { LiveSvg } from "@/items/3d/piece-image";
 import type { ArtConfig } from "@/items/types";
 
 // How much a piece grows under the mouse.
@@ -32,7 +33,7 @@ export function TrayArea({ item, count, hidden = [] }: { item: ArtConfig; count:
   }
 
   return (
-    <svg
+    <LiveSvg
       viewBox={`${left} ${top} ${right - left} ${bottom - top}`}
       preserveAspectRatio="xMidYMax meet"
       className="area"
@@ -60,12 +61,13 @@ export function TrayArea({ item, count, hidden = [] }: { item: ArtConfig; count:
         <g
           transform={`translate(${shown.x + size.width / 2} ${shown.y + size.height}) scale(${ENLARGED}) translate(${-size.width / 2} ${-size.height})`}
           className="enlarged"
+          data-group="enlarged"
         >
           <g className="grow">
             <Piece />
           </g>
         </g>
       )}
-    </svg>
+    </LiveSvg>
   );
 }

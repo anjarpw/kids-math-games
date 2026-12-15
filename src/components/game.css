@@ -59,6 +59,10 @@
 }
 
 .art { display: block; overflow: visible; pointer-events: none; }
+/* A box drawn live in 3D: the svg lays the pieces out, a canvas over it shows them. */
+.live { position: relative; display: block; }
+.live > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.live-canvas { position: absolute; pointer-events: none; }
 
 /* Level menu */
 /* Menus shrink with the window's height, so they always fit without scrolling. */
@@ -299,6 +303,9 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.12);
 }
 .table-scene { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
+/* The key beside the pile: one of each piece, at the same size, and what it is worth. */
+.table-key-panel { fill: var(--ground); }
+.table-key-label { fill: var(--ink); font-weight: 800; }
 
 /* The number typed so far, and the keys to type it with. */
 .answer {

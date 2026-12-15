@@ -1,201 +1,29 @@
 import { assemble } from "./assemble";
+import { BAR_HEIGHT, CHOC_CELL as CELL, CHUNK_HEIGHT, LAYER } from "./3d/chocolate";
+import { PieceImage } from "./3d/piece-image";
+import { modelRect } from "./3d/registry";
+import { COS, SIN, floorGrid } from "./iso";
 import type { ItemSet, PiecePosition } from "./types";
-import { COS, SIN, Block, Prism, isoBounds, floorGrid, onTop, point } from "./iso";
 
-// Flat shapes with no outlines, as the design system asks. It has no browns,
-// so the chocolate colours are our own.
-const GROOVE = "#4a2412";
-const TOP = "#91512b";
-const LEFT = "#7b4122";
-const RIGHT = "#5e2f16";
-const ALMOND = "#dcc488"; // lot-sand
+/*
+ * Chunks, bars and boxes of chocolate. The 3D models are in src/items/3d;
+ * this lays their pictures out on the tray and in animations. Each model's
+ * origin is its back corner on the ground.
+ */
 
-const CELL = 32;
+const CHUNK = modelRect("chocolate/ones");
+const BAR = modelRect("chocolate/tens");
+const BOX = modelRect("chocolate/hundreds");
 
-// Almond bits set into every chunk: [x, y, tilt].
-const ALMONDS: [number, number, number][] = [
-  [11, 11, -30],
-  [22, 15, 50],
-  [13, 22, 20],
-];
-
-/** The moulded squares on top of a chunk or bar. */
-function Squares({ across, down, z }: { across: number; down: number; z: number }) {
-  return (
-    <g transform={onTop(z)}>
-      {Array.from({ length: across * down }, (_, i) => (
-        <g key={i} transform={`translate(${(i % across) * CELL} ${Math.floor(i / across) * CELL})`}>
-          <rect x="2.5" y="2.5" width="27" height="27" rx="4" fill={TOP} />
-          {ALMONDS.map(([x, y, tilt]) => (
-            <ellipse key={`${x}-${y}`} cx={x} cy={y} rx="4.500" ry="2.900" transform={`rotate(${tilt} ${x} ${y})`} fill={ALMOND} />
-          ))}
-        </g>
-      ))}
-    </g>
-  );
-}
-
-const CHUNK_HEIGHT = 13;
-
-function ChunkShape() {
-  return (
-    <>
-      <Block u={CELL} v={CELL} z0={0} z1={CHUNK_HEIGHT} top={GROOVE} left={LEFT} right={RIGHT} />
-      <Squares across={1} down={1} z={CHUNK_HEIGHT} />
-    </>
-  );
-}
-
-const BAR_HEIGHT = 10;
-const LAYER = 18; // a bar plus the open gap above it
-const EDGE = "#b06a3c"; // light catching the top edge of a bar
-const SHADE = "#1f0e05";
-
-/** Ten-chunk bars (five by two), piled one on another. */
-function BarStack({ count }: { count: number }) {
-  const layer = LAYER;
-  const height = BAR_HEIGHT;
-  const u = 5 * CELL;
-  const v = 2 * CELL;
-  const topFace = (z: number) => `${point(0, 0, z)} ${point(u, 0, z)} ${point(u, v, z)} ${point(0, v, z)}`;
-  const sides = (z0: number, z1: number) => [
-    `${point(0, v, z1)} ${point(u, v, z1)} ${point(u, v, z0)} ${point(0, v, z0)}`,
-    `${point(u, 0, z1)} ${point(u, v, z1)} ${point(u, v, z0)} ${point(u, 0, z0)}`,
-  ];
-
-  return (
-    <>
-      {Array.from({ length: count }, (_, i) => {
-        const z0 = i * layer;
-        const z1 = z0 + height;
-        const covered = i < count - 1;
-        // Bars lower in the pile get less light.
-        const depth = Math.min(0.28, (count - 1 - i) * 0.035);
-        return (
-          <g key={i}>
-            <Block u={u} v={v} z0={z0} z1={z1} top={covered ? TOP : GROOVE} left={LEFT} right={RIGHT} />
-            {depth > 0 && sides(z0, z1).map((pts) => <polygon key={pts} points={pts} fill={SHADE} opacity={depth} />)}
-            {/* The bar above casts a hard shadow into the gap. */}
-            {covered && <polygon points={topFace(z1)} fill={SHADE} opacity="0.45" />}
-            <polyline points={`${point(0, v, z1)} ${point(u, v, z1)} ${point(u, 0, z1)}`} fill="none" stroke={EDGE} strokeWidth="1.5" strokeLinejoin="round" />
-          </g>
-        );
-      })}
-      <Squares across={5} down={2} z={(count - 1) * layer + height} />
-    </>
-  );
-}
-
-const CHUNK = isoBounds(CELL, CELL, CHUNK_HEIGHT);
-/** The box around a bar, or a pile of bars, with room for the wrapper on top. */
-function wrappedBounds(bars: number) {
-  const b = isoBounds(5 * CELL, 2 * CELL, (bars - 1) * LAYER + BAR_HEIGHT);
-  const pad = 6; // room for the wrapper and its peeled flap
-  return { x: b.x - pad, y: b.y - 2 * pad - 14, width: b.width + 2 * pad, height: b.height + 3 * pad + 14 };
-}
-const BAR = wrappedBounds(1);
-const BOX = wrappedBounds(10);
-
-/* Each piece, moved so its box starts at (0, 0). */
-const Chunk = () => (
-  <g transform={`translate(${-CHUNK.x} ${-CHUNK.y})`}>
-    <ChunkShape />
-  </g>
-);
-/* The wrapper on a loose bar: silver foil torn open at the front, and a paper
-   sleeve over the back. It has the class "wrapper", so it disappears on hover. */
-const FOIL_TOP = "#e6e9f0";
-const FOIL_LEFT = "#c3c9d6";
-const FOIL_SHINE = "#f7f8fb";
-const SLEEVE_TOP = "#e0334c"; // car-red
-const SLEEVE_LEFT = "#c42640";
-const SLEEVE_RIGHT = "#a51d35";
-const SLEEVE_LINE = "#7e1428";
-const BAND = "#ffd45c"; // horn
-const BAND_SHADE = "#d99a14"; // horn-stripe
-
-function Wrapper() {
-  // The foil hugs the chocolate; the sleeve hugs the foil. Both are thin, so
-  // their cut ends are open: the chocolate carries on out of the foil, and the
-  // foil carries on out of the sleeve.
-  const foil = { u0: -1, v0: -1, v1: 2 * CELL + 1, z0: 0, z1: BAR_HEIGHT + 1 };
-  const sleeve = { u0: -2, u1: 2 * CELL, v0: -2, v1: 2 * CELL + 2, z0: 0, z1: BAR_HEIGHT + 2 };
-  const torn = 3 * CELL + 6; // the foil ends here, leaving the front chunks bare
-  // The torn edge zigzags across the bar.
-  const teeth = Array.from({ length: 9 }, (_, i) => {
-    const v = foil.v0 + ((foil.v1 - foil.v0) * i) / 8;
-    return { u: torn + (i % 2 === 0 ? 0 : 6), v };
-  });
-  const tornTop = teeth.map(({ u, v }) => point(u, v, foil.z1)).join(" ");
-  const rim = (u: number, v0: number, v1: number, z0: number, z1: number) => `${point(u, v0, z1)} ${point(u, v1, z1)} ${point(u, v1, z0)}`;
-  return (
-    <g className="wrapper">
-      <Prism u0={foil.u0} u1={torn} v0={foil.v0} v1={foil.v1} z0={foil.z0} z1={foil.z1} top={FOIL_TOP} left={FOIL_LEFT} />
-      <polygon points={`${point(torn - 1, foil.v0, foil.z1)} ${tornTop} ${point(torn - 1, foil.v1, foil.z1)}`} fill={FOIL_TOP} />
-      <polygon points={`${point(torn - 1, foil.v1, foil.z1)} ${point(torn + 6, foil.v1, foil.z1)} ${point(torn + 6, foil.v1, foil.z0)} ${point(torn - 1, foil.v1, foil.z0)}`} fill={FOIL_LEFT} />
-      {/* The torn edge, with the chocolate showing just under it. */}
-      <polyline points={tornTop} fill="none" stroke={GROOVE} strokeWidth="2" strokeLinejoin="round" />
-      {/* A peeled corner of foil, lifting a little at the torn edge. */}
-      <polygon points={`${point(torn, foil.v0 + 6, foil.z1)} ${point(torn + 12, foil.v0 + 12, foil.z1 + 5)} ${point(torn + 14, foil.v0 + 26, foil.z1 + 6)} ${point(torn + 6, foil.v0 + 32, foil.z1 + 2)} ${point(torn, foil.v0 + 28, foil.z1)}`} fill={FOIL_SHINE} />
-      {/* The paper sleeve, wrapped round the foil over the back two rows, open at its end. */}
-      <Prism u0={sleeve.u0} u1={sleeve.u1} v0={sleeve.v0} v1={sleeve.v1} z0={sleeve.z0} z1={sleeve.z1} top={SLEEVE_TOP} left={SLEEVE_LEFT} />
-      <polyline points={rim(sleeve.u1, sleeve.v0, sleeve.v1, sleeve.z0, sleeve.z1)} fill="none" stroke={SLEEVE_RIGHT} strokeWidth="2" strokeLinejoin="round" />
-      {/* A band round the sleeve. */}
-      <polygon points={`${point(CELL - 6, sleeve.v0, sleeve.z1)} ${point(CELL + 6, sleeve.v0, sleeve.z1)} ${point(CELL + 6, sleeve.v1, sleeve.z1)} ${point(CELL - 6, sleeve.v1, sleeve.z1)}`} fill={BAND} />
-      <polygon points={`${point(CELL - 6, sleeve.v1, sleeve.z1)} ${point(CELL + 6, sleeve.v1, sleeve.z1)} ${point(CELL + 6, sleeve.v1, sleeve.z0)} ${point(CELL - 6, sleeve.v1, sleeve.z0)}`} fill={BAND_SHADE} />
-    </g>
-  );
-}
-
-// Loose bars are drawn smaller than full scale, so a tray of them stays compact.
+// Bars and boxes are drawn smaller than full scale, so a tray of them stays compact.
 const BAR_SCALE = 0.7;
+const CHUNK_SIZE = { width: CHUNK.width, height: CHUNK.height };
 const BAR_SIZE = { width: BAR.width * BAR_SCALE, height: BAR.height * BAR_SCALE };
-const Bar = () => (
-  <g transform={`scale(${BAR_SCALE}) translate(${-BAR.x} ${-BAR.y})`}>
-    <BarStack count={1} />
-    <Wrapper />
-  </g>
-);
 const BOX_SIZE = { width: BOX.width * BAR_SCALE, height: BOX.height * BAR_SCALE };
-/** Red paper wrapped tightly round the bottom nine bars of a box, tied with a ribbon. */
-function Package() {
-  const u0 = -2;
-  const u1 = 5 * CELL + 2;
-  const v0 = -2;
-  const v1 = 2 * CELL + 2;
-  const z0 = -1;
-  const z1 = 8 * LAYER + BAR_HEIGHT + 1;
-  const mid = { u: (5 * CELL) / 2, v: CELL };
-  const half = 7; // half the ribbon's width
-  const face = (...corners: string[]) => corners.join(" ");
-  return (
-    <g className="wrapper">
-      <Prism u0={u0} u1={u1} v0={v0} v1={v1} z0={z0} z1={z1} top={SLEEVE_TOP} left={SLEEVE_LEFT} right={SLEEVE_RIGHT} />
-      {/* A line between each pair of bars, so the paper shows nine stacked inside. */}
-      {Array.from({ length: 8 }, (_, i) => {
-        const z = (i + 1) * LAYER - (LAYER - BAR_HEIGHT) / 2;
-        return <polyline key={i} points={face(point(u0, v1, z), point(u1, v1, z), point(u1, v0, z))} fill="none" stroke={SLEEVE_LINE} strokeWidth="2" strokeLinejoin="round" />;
-      })}
-      {/* The ribbon goes round both ways, crossing on top. */}
-      <polygon points={face(point(mid.u - half, v1, z1), point(mid.u + half, v1, z1), point(mid.u + half, v1, z0), point(mid.u - half, v1, z0))} fill={BAND} />
-      <polygon points={face(point(u1, mid.v - half, z1), point(u1, mid.v + half, z1), point(u1, mid.v + half, z0), point(u1, mid.v - half, z0))} fill={BAND_SHADE} />
-      <polygon points={face(point(mid.u - half, v0, z1), point(mid.u + half, v0, z1), point(mid.u + half, v1, z1), point(mid.u - half, v1, z1))} fill={BAND} />
-      <polygon points={face(point(u0, mid.v - half, z1), point(u1, mid.v - half, z1), point(u1, mid.v + half, z1), point(u0, mid.v + half, z1))} fill={BAND} />
-    </g>
-  );
-}
 
-/** A box is ten bars piled up: nine wrapped in red paper, and a half-wrapped one on top. */
-const Box = () => (
-  <g transform={`scale(${BAR_SCALE}) translate(${-BOX.x} ${-BOX.y})`}>
-    <BarStack count={9} />
-    <Package />
-    <g transform={`translate(0 ${-9 * LAYER})`}>
-      <BarStack count={1} />
-      <Wrapper />
-    </g>
-  </g>
-);
+const Chunk = () => <PieceImage id="chocolate/ones" scale={1} />;
+const Bar = () => <PieceImage id="chocolate/tens" scale={BAR_SCALE} />;
+const Box = () => <PieceImage id="chocolate/hundreds" scale={BAR_SCALE} />;
 
 /*
  * Where the ten smaller pieces sit inside a bar and a box, for the animation
@@ -219,7 +47,7 @@ const BARS_IN_BOX: PiecePosition[] = Array.from({ length: 10 }, (_, i) => ({
   scale: 1,
 }));
 
-const CHUNKS = floorGrid(5,{ size: CHUNK, offset: CHUNK, foot: { u: CELL, v: CELL }, height: CHUNK_HEIGHT }, 10);
+const CHUNKS = floorGrid(5, { size: CHUNK_SIZE, offset: CHUNK, foot: { u: CELL, v: CELL }, height: CHUNK_HEIGHT }, 10);
 const BAR_FOOT = { u: 5 * CELL * BAR_SCALE, v: 2 * CELL * BAR_SCALE };
 const BARS = floorGrid(5, { size: BAR_SIZE, offset: { x: BAR.x * BAR_SCALE, y: BAR.y * BAR_SCALE }, foot: BAR_FOOT, height: BAR_HEIGHT * BAR_SCALE }, 8);
 // Wider gaps for boxes, so tall stacks stand clear of each other.
@@ -236,7 +64,7 @@ export const chocolate: ItemSet = {
     plural: "chunks",
     description: "A chunk is the smallest piece.",
     positionFn: CHUNKS.position,
-    size: CHUNK,
+    size: CHUNK_SIZE,
     area: CHUNKS.area,
     floor: CHUNKS.floor,
   },

@@ -51,7 +51,7 @@ export function AssemblyLayer({ assembly, onDone }: { assembly: Assembly; onDone
   return (
     <div ref={layer} className="assembly" aria-hidden="true">
       <div ref={whole} className="sprite" style={place(assembly.whole)}>
-        <ArtView item={assembly.bigger} />
+        <ArtView item={assembly.bigger} still />
       </div>
       {assembly.pieces.map((rect, i) => (
         <div
@@ -62,7 +62,7 @@ export function AssemblyLayer({ assembly, onDone }: { assembly: Assembly; onDone
           className="sprite"
           style={place(rect)}
         >
-          <ArtView item={assembly.smaller} />
+          <ArtView item={assembly.smaller} still />
         </div>
       ))}
     </div>

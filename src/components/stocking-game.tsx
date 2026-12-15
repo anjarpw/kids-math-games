@@ -334,7 +334,7 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
 
       {drag?.moved && (
         <div className="ghost" style={{ left: drag.x, top: drag.y }}>
-          <ArtView item={items[drag.place]} className={`art-${drag.place}`} />
+          <ArtView item={items[drag.place]} className={`art-${drag.place}`} still />
         </div>
       )}
     </main>

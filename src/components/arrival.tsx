@@ -54,7 +54,7 @@ export function ArrivalFlight({ arrival, item, onLanded }: { arrival: Arrival; i
 
   return (
     <div ref={el} className="sprite arriving" aria-hidden="true">
-      <ArtView item={item} />
+      <ArtView item={item} still />
     </div>
   );
 }
