@@ -71,6 +71,8 @@ export function crateModels(kit: CrateKit3D) {
   return {
     ones: () => thing.build(),
     tens: () => fullTray(true),
+    /** A ten shut: the tray with its lid on, for stacking (the balance's donut boxes). */
+    shut: () => fullTray(false),
     hundreds: () => {
       const { u, v, du, dv } = stackFoot(kit);
       const trays = Array.from({ length: stack.cols }, (_, c) =>

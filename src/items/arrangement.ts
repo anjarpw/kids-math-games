@@ -268,15 +268,15 @@ export type ArrangedPiece = { place: Place; n: number; matrix: Matrix4 }
  * stocking tray's, unless given). Also the box round them all, or null if
  * there are none.
  */
-export function arrangedPieces(items: ItemSet, counts: Places<number>, arrangement = arrangementFor(items)): { pieces: ArrangedPiece[]; box: BoundingBox3D | null } {
+export function arrangedPieces(items: ItemSet, counts: Places<number>, arrangement = arrangementFor(items), gap?: number): { pieces: ArrangedPiece[]; box: BoundingBox3D | null } {
     const stand = (place: Place) => {
-        const b = modelBox(`${items.id}/${place}`)
+        const b = modelBox(items[place].model.id)
         const size = b.getSize(new Vector3())
         const middle = b.getCenter(new Vector3())
         return new Mesh(new BoxGeometry(size.x, size.y, size.z).translate(middle.x, middle.y, middle.z))
     }
     const templates = { hundreds: stand("hundreds"), tens: stand("tens"), ones: stand("ones") }
-    const root = rearrangeGroupItems(templates, counts, arrangement)
+    const root = rearrangeGroupItems(templates, counts, arrangement, gap)
     root.updateMatrixWorld(true)
     const pieces: ArrangedPiece[] = []
     root.traverse((o) => {

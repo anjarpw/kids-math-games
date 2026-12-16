@@ -655,6 +655,8 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 
 /* Under a bigger piece's stepper: break one into the ten smaller pieces it is made of. */
 .game .break { min-height: 2rem; padding: 0 var(--space-6); border-radius: var(--radius-cell); background: var(--ground); color: var(--title); font-size: clamp(12px, 1.7dvh, 15px); font-weight: 900; line-height: 1.1; }
+.game .hint { min-height: 2.5rem; padding: 0 var(--space-10); border: 3px dashed var(--title); border-radius: var(--radius-cell); background: #fff8d6; color: var(--title); font-size: clamp(13px, 1.9dvh, 17px); font-weight: 900; cursor: pointer; }
+.game .hint:hover { background: #ffef9e; }
 .game .break:disabled { opacity: 0.4; }
 
 /* The stocking tray in 3D: one canvas filling the tray. */

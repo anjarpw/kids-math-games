@@ -14,7 +14,7 @@ import { sushiModels } from "./sushi";
 import { timesModel } from "./times";
 import { tourModel } from "./tour";
 
-type Models = { ones: () => Object3D; tens: () => Object3D; hundreds: () => Object3D; parts: Parts };
+type Models = { ones: () => Object3D; tens: () => Object3D; hundreds: () => Object3D; parts: Parts; shut?: () => Object3D };
 const SETS: Record<string, Models> = {
   chocolate: chocolateModels,
   egg: eggModels,
@@ -38,6 +38,8 @@ export function buildModel(id: string): Object3D {
   // The times grid's cells: "times/cell/empty", "times/cell/2/17".
   if (set === "times") return timesModel([place, ...rest]);
   const models = SETS[set];
+  // A ten with its lid shut, where the set has one: "donut/tens/shut".
+  if (models?.shut && place === "tens" && rest[0] === "shut") return models.shut();
   if (!models || !(place === "ones" || place === "tens" || place === "hundreds")) throw new Error(`no model ${id}`);
   return models[place]();
 }

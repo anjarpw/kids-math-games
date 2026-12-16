@@ -36,6 +36,12 @@ import { buildModel } from "./registry";
 const K = Math.SQRT2 * COS;
 /** How far the camera stands from a group, in group sizes: near enough that the perspective shows, so nothing looks flat. */
 const FOCAL = 3.5;
+/**
+ * For a nearly flat view ([data-flat]): the camera much further off, so
+ * upright lines stay upright and a pile stands straight, not leaning out
+ * from the middle of the screen as the perspective makes it.
+ */
+export const FLAT_FOCAL = 20;
 /** The camera's height above the ground at rest, as an angle: halfway between looking across and looking down. */
 export const ELEVATION = Math.PI / 4;
 const UP = new Vector3(0, 1, 0);
@@ -355,7 +361,7 @@ export function hitIn(seen: Seen, placed: Placed[], x: number, y: number, accept
   return best;
 }
 
-export function drawGroup(placed: Placed[], floor: Slab | null, frame: Rect, box: PixelBox, turn: Turn, fit: Rect = frame): Seen | null {
+export function drawGroup(placed: Placed[], floor: Slab | null, frame: Rect, box: PixelBox, turn: Turn, fit: Rect = frame, focal = FOCAL): Seen | null {
   const gl = renderer!;
   const s = scene!;
   if (!placed.length && !floor) return null;
@@ -379,7 +385,7 @@ export function drawGroup(placed: Placed[], floor: Slab | null, frame: Rect, box
   });
   if (floor) corners(boxCorners(new Box3(new Vector3(floor.u0, -floor.edge, floor.v0), new Vector3(floor.u1, 0, floor.v1))), 1, new Quaternion(), new Vector3());
   const center = all.getCenter(new Vector3());
-  const distance = FOCAL * Math.max(40, all.getSize(new Vector3()).length());
+  const distance = focal * Math.max(40, all.getSize(new Vector3()).length());
 
   // On an arc round the middle: the isometric angle, swung right by yaw and up by pitch.
   const across = Math.PI / 4 - turn.yaw;

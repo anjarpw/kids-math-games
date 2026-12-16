@@ -1,7 +1,7 @@
 import { COS, SIN, type Rect } from "./core";
 import { modelRect } from "./registry";
 import { fontsReady } from "./render";
-import { canvasAtLeast, drawGroup, ELEVATION, hitIn, sharedCanvas, type Placed, type Seen, type Slab, type Turn } from "./view";
+import { canvasAtLeast, drawGroup, ELEVATION, FLAT_FOCAL, hitIn, sharedCanvas, type Placed, type Seen, type Slab, type Turn } from "./view";
 
 /*
  * Browser only. A live region is an <svg> with a 2D canvas laid over it. The
@@ -255,7 +255,10 @@ function drawRegion(region: Region): boolean {
     const p = pivot && host.contains(pivot) ? toRegion(pivot) : null;
     if (pivot && p) {
       const [px, py] = pivot.getAttribute("data-pivot")!.split(" ").map(Number);
-      const c = ground(p.a * px + p.c * py + p.e, p.b * px + p.d * py + p.f + (parseFloat(getComputedStyle(pivot).getPropertyValue("--lift")) || 0) * unitOf(pivot));
+      // The pivot stands as high as the bigger piece does: its --lift and its --rise (a piece up a pile), as for the piece itself above; else its middle comes out further back, and turning about it moves the piece sideways.
+      const ps = getComputedStyle(pivot);
+      const pivotLift = ((parseFloat(ps.getPropertyValue("--lift")) || 0) + (parseFloat(ps.getPropertyValue("--rise")) || 0)) * unitOf(pivot);
+      const c = ground(p.a * px + p.c * py + p.e, p.b * px + p.d * py + p.f + pivotLift);
       const t = (turn * Math.PI) / 180;
       const du = at.u - c.u;
       const dv = at.v - c.v;
@@ -278,7 +281,8 @@ function drawRegion(region: Region): boolean {
   const inside: Rect = { x: -root.e / root.a, y: -root.f / root.d, width: cssW / root.a, height: cssH / root.d };
   region.seen = [];
   for (const g of groups.values()) {
-    const seen = drawGroup(g.placed, g.floor, view, { x: 0, y: 0, width, height }, region.turn, g.room ?? inside);
+    // Inside [data-flat], nearly without perspective: piles stand straight.
+    const seen = drawGroup(g.placed, g.floor, view, { x: 0, y: 0, width, height }, region.turn, g.room ?? inside, host.closest("[data-flat]") ? FLAT_FOCAL : undefined);
     if (seen) region.seen.push({ seen, placed: g.placed, els: g.els });
   }
 

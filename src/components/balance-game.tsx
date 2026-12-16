@@ -8,6 +8,8 @@ import { added, BALANCE_TITLE, checkBalance, randomPuzzle } from "@/game/balance
 import { emptyTray, type Counts, type Verdict } from "@/game/stocking";
 import { findRange, mostOf, type RangeId } from "@/game/ranges";
 import { WEIGHABLE_SETS, type ItemSet } from "@/items";
+import { balanceItems } from "@/items/balance-items";
+import { split } from "@/game/stocking";
 import { PLACES, type Place } from "@/items/types";
 import { ArtView } from "./art";
 import { BalanceScene } from "./balance-scene";
@@ -26,12 +28,15 @@ export function BalanceGame({ rangeId, items: chosen }: { rangeId: RangeId; item
   const range = findRange(rangeId)!;
   // Only sets a balance can honestly weigh: no money, no eggs.
   const session = useSession(chosen, WEIGHABLE_SETS);
-  const { items } = session;
+  // The balance's own versions of some pieces: a donut box with its lid shut, to pile.
+  const items = balanceItems(session.items);
 
   const [puzzle, setPuzzle] = useState(() => randomPuzzle(range));
   const [counts, setCounts] = useState<Counts>(emptyTray);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [points, setPoints] = useState(0);
+  /** Whether a ten on the left has been unpacked into ten ones, as when taking 29 from 41: 4 tens and 1 is 3 tens and 11. */
+  const [unpacked, setUnpacked] = useState(false);
 
   const solved = verdict?.solved ?? false;
   const adding = added(counts);
@@ -67,6 +72,17 @@ export function BalanceGame({ rangeId, items: chosen }: { rangeId: RangeId; item
     setCounts((c) => ({ ...c, [place]: c[place] - 1, [into]: c[into] + 10 }));
   }
 
+  // The left tray: the puzzle's number, or with one ten unpacked into ten ones; it weighs the same.
+  const leftSplit = split(puzzle.left);
+  const left = unpacked ? { ...leftSplit, tens: leftSplit.tens - 1, ones: leftSplit.ones + 10 } : leftSplit;
+  // A ten on the left can be unpacked, once, when its ones are fewer than the right tray's: 41 = 29 + ?, so 1 one against 9.
+  const rightSplit = split(puzzle.right);
+  const canUnpack = !solved && !unpacked && places.includes("tens") && leftSplit.tens > 0 && leftSplit.ones < rightSplit.ones;
+
+  const count = (n: number, place: Place) => `${n} ${n === 1 ? items[place].name : items[place].plural}`;
+  // What the hint shows: 41 is 4 tens and 1, the same as 3 tens and 11.
+  const unpackedLine = `${count(leftSplit.tens, "tens")} and ${count(leftSplit.ones, "ones")} is the same as ${count(left.tens, "tens")} and ${count(left.ones, "ones")}. Now add to the right tray!`;
+
   function submit() {
     if (solved) return;
     const result = checkBalance(puzzle, counts);
@@ -82,6 +98,7 @@ export function BalanceGame({ rangeId, items: chosen }: { rangeId: RangeId; item
     setPuzzle(randomPuzzle(range, puzzle));
     setCounts(emptyTray());
     setVerdict(null);
+    setUnpacked(false);
   }
 
   function next() {
@@ -105,15 +122,21 @@ export function BalanceGame({ rangeId, items: chosen }: { rangeId: RangeId; item
       </header>
 
       <div className="board board-balance">
-        <BalanceScene items={items} puzzle={puzzle} adding={adding} counts={counts} room={room} />
+        <BalanceScene items={items} puzzle={puzzle} left={left} adding={adding} counts={counts} room={room} />
       </div>
 
       {/* What to do, said by the chosen character; the cheer for a right answer is the splash. */}
-      <Guide lines={solved ? [] : [verdict?.message ?? "Add to the right tray until it balances!"]} />
+      <Guide lines={solved ? [] : [verdict?.message ?? (unpacked ? unpackedLine : "Add to the right tray until it balances!")]} />
 
       <div className="controls">
         {/* The legend: what each piece is worth, here in the column with the answer. */}
         <Legend items={items} places={range.places} />
+        {/* A hint, when the left tray has too few ones to take the right's from: unpack one of its tens into ten ones. */}
+        {canUnpack && (
+          <button type="button" className="hint" onClick={() => setUnpacked(true)}>
+            💡 Hint: unpack 1 {items.tens.name} on the left
+          </button>
+        )}
         <div className="steppers" style={{ "--places": range.places.length } as CSSProperties}>
           {range.places.map((place) => (
             <div key={place} className="stepper" role="group" aria-label={`${items[place].plural} to add`}>

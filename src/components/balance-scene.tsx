@@ -5,7 +5,7 @@ import { LiveSvg, PieceImage } from "@/items/3d/piece-image";
 import { COS, SIN } from "@/items/3d/core";
 import { modelRect } from "@/items/3d/registry";
 import { arrangedPieces } from "@/items/arrangement";
-import { balanceArrangementFor } from "@/items/balance-arrangement";
+import { BALANCE_GAP, balanceArrangementFor } from "@/items/balance-arrangement";
 import type { ItemSet } from "@/items";
 import type { Place } from "@/items/types";
 import type { Puzzle } from "@/game/balance";
@@ -62,14 +62,16 @@ type Spot = { key: string; place: Place; X: number; Z: number; rise: number; yaw
  */
 function arrangedRoom(items: ItemSet, most: Record<Place, number>) {
   const arrangement = balanceArrangementFor(items);
-  const full = arrangedPieces(items, most, arrangement).box;
-  const width = full?.size.x ?? 0;
-  const depth = full?.size.z ?? 0;
+  const full = arrangedPieces(items, most, arrangement, BALANCE_GAP).box;
+  // A square room, as wide as it is deep, so the trays are square: the pieces in its middle.
+  const side = Math.max(full?.size.x ?? 0, full?.size.z ?? 0);
+  const width = side;
+  const depth = side;
   const height = full?.size.y ?? 0;
 
   /** Where the pieces go: for a number, or for so many of each place, which may be more than nine. */
   function lay(value: number | Record<Place, number>, name: string): Spot[] {
-    const { pieces, box } = arrangedPieces(items, typeof value === "number" ? split(value) : value, arrangement);
+    const { pieces, box } = arrangedPieces(items, typeof value === "number" ? split(value) : value, arrangement, BALANCE_GAP);
     if (!box) return [];
     // In the middle of the room.
     const dx = (width - box.size.x) / 2 - box.refPosition.x;
@@ -240,9 +242,12 @@ export function BalanceScene({
   adding,
   counts,
   room: most,
+  left,
 }: {
   items: ItemSet;
   puzzle: Puzzle;
+  /** What the left tray holds, so many of each place: the puzzle's left number, maybe with a ten unpacked into ones. Its weight is the same. */
+  left: Record<Place, number>;
   adding: number;
   /** What the player added, so many of each place: a broken-up piece can leave more than nine. */
   counts: Record<Place, number>;
@@ -307,6 +312,8 @@ export function BalanceScene({
     <div ref={viewRef} className="balance-view" {...camera.dragHandlers(full)}>
       <LiveSvg
         className="balance-scene"
+        // Nearly flat, so the piles in the trays stand straight.
+        data-flat
         viewBox={viewBox}
         preserveAspectRatio="xMidYMid meet"
         role="img"
@@ -370,7 +377,7 @@ export function BalanceScene({
             />
             <Pieces
               items={items}
-              spots={room.lay(puzzle.left, "left")}
+              spots={room.lay(left, "left")}
               x={PAD}
               z={PAD}
             />

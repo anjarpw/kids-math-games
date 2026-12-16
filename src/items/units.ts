@@ -314,7 +314,7 @@ const GROUP_ORDER = ["hundreds", "tens", "ones"] as const
  * along x) after the place before it, if that one has items. `templates`
  * are each place's model, its lowest corner where it stands in its own box.
  */
-export function rearrangeGroupItems(templates: ThreeLevelSize<Object3D>, quantities: ThreeLevelSize<number>, config: ItemArrangementConfig): Group {
+export function rearrangeGroupItems(templates: ThreeLevelSize<Object3D>, quantities: ThreeLevelSize<number>, config: ItemArrangementConfig, gap = config.tens.size.x / 2): Group {
     // Each group's bounding box, once set out (and shifted), for the shifts of the groups after it.
     const before: Partial<ThreeLevelSize<BoundingBox3D>> = {}
     const groups = GROUP_ORDER.map((place) => {
@@ -334,5 +334,6 @@ export function rearrangeGroupItems(templates: ThreeLevelSize<Object3D>, quantit
         if (box) before[place] = box
         return group
     })
-    return lineUpGroups(groups, config.tens.size.x / 2)
+    // Side by side, `gap` apart: by default half a ten's width.
+    return lineUpGroups(groups, gap)
 }
