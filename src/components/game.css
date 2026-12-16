@@ -1,10 +1,10 @@
 /* Colours, type, spacing and radii come from the "Math Posters" design system,
    "road" theme. Its table colours are only for times tables, so none are used. */
 .game {
-  --ground: #f3f4f7;
+  --ground: var(--page);
   --ink: #1b2a4e;
-  --title: #2a55c9;
-  --title-shadow: #c8d4f4;
+  --title: var(--accent);
+  --title-shadow: var(--accent-shadow);
   --surface: #ffffff;
   --on-surface: #1f1430;
   --bubble-ink: #2e1a47;
@@ -413,7 +413,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .times-area .tour-chip { padding: 0 var(--space-14); font-size: 22px; }
 .times-of { font-size: 18px; }
 .game .tour-pick-one { flex: 1; display: grid; place-items: center; min-height: 3.25rem; padding: var(--space-4); border-radius: var(--radius-chip); background: var(--surface); box-shadow: inset 0 0 0 2px transparent; }
-.game .tour-pick-one.tour-picked { box-shadow: inset 0 0 0 3px var(--title); background: #eef3ff; }
+.game .tour-pick-one.tour-picked { box-shadow: inset 0 0 0 3px var(--title); background: color-mix(in srgb, var(--title) 10%, #fff); }
 .tour-pick-art { height: clamp(2.25rem, 6dvh, 3rem); width: auto; }
 .tour-sum { white-space: nowrap; font-size: clamp(2rem, 6dvh, 3.25rem); font-weight: 900; }
 .tour-blank { color: var(--title); }
@@ -525,3 +525,15 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   .balance-piece,
   .carry-glow { transition: none; }
 }
+
+/* Who cheers the player on: a round face at the top left, and the four to pick from. */
+.character-pick { position: relative; }
+.character-button { width: 2.75rem; height: 2.75rem; padding: 0; border: 3px solid var(--surface); border-radius: 50%; overflow: hidden; background: var(--surface); box-shadow: 0 2px 6px rgb(0 0 0 / 0.15); cursor: pointer; }
+.character-button img, .character-choice img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.character-menu { position: absolute; top: calc(100% + var(--space-6)); left: 0; z-index: 20; display: flex; gap: var(--space-6); padding: var(--space-6); border-radius: var(--radius-chip); background: var(--surface); box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); }
+.character-choice { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 5rem; padding: 4px; border: 3px solid transparent; border-radius: var(--radius-chip); background: none; font: inherit; font-weight: 800; font-size: 14px; color: var(--on-surface); cursor: pointer; }
+.character-choice img { width: 4rem; height: 4rem; border-radius: 50%; }
+.character-choice[aria-pressed="true"] { border-color: var(--title); }
+.character-choice:hover { background: var(--ground); }
+/* The big portrait in the cheer: a rounded photo, framed. */
+img.character { display: block; height: auto; aspect-ratio: 3 / 4; object-fit: cover; border: 6px solid #fff; border-radius: 28px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.25); }

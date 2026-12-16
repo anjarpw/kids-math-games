@@ -1,6 +1,8 @@
 "use client";
 
 import { GameNav } from "./game-nav";
+import { Guide } from "./guide";
+import { useCharacter } from "./character";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import {
   check,
@@ -48,6 +50,7 @@ const MIN_COLUMN = 110;
 export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; items?: ItemSet }) {
   const range = findRange(rangeId)!;
   const session = useSession(chosen);
+  const { cheer } = useCharacter();
   const { items } = session;
   const names = useMemo(
     () => Object.fromEntries(PLACES.map((p) => [p, { one: items[p].name, many: items[p].plural }])) as Names,
@@ -298,11 +301,8 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
         ))}
       </div>
 
-      <div className="cheer">
-        <p className={`message${solved ? " message-solved" : ""}`} role="status">
-          {solved ? `Meow! ${verdict?.message} +${points} ★` : (verdict?.message ?? "Make this number! Use + and −.")}
-        </p>
-      </div>
+      {/* What to do, said by the chosen character; the cheer for a right answer is the splash. */}
+      <Guide lines={solved ? [] : [verdict?.message ?? "Make this number! Use + and −."]} />
 
       <div className="controls">
         {/* As in the balance: each kind's picture, and − and + to take one away or add one. */}

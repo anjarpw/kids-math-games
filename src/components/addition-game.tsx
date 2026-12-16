@@ -1,6 +1,8 @@
 "use client";
 
 import { GameNav } from "./game-nav";
+import { Guide } from "./guide";
+import { useCharacter } from "./character";
 import { useEffect, useMemo, useState } from "react";
 import { checkSum, randomSum } from "@/game/addition";
 import { MAX_DIGITS } from "@/game/counting";
@@ -25,6 +27,7 @@ const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"] as const;
 export function AdditionGame({ rangeId, items: chosen }: { rangeId: RangeId; items?: ItemSet }) {
   const range = findRange(rangeId)!;
   const session = useSession(chosen);
+  const { cheer } = useCharacter();
   const { items } = session;
   const names = useMemo(
     () => Object.fromEntries(PLACES.map((p) => [p, { one: items[p].name, many: items[p].plural }])) as Names,
@@ -107,11 +110,8 @@ export function AdditionGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
         <AdditionScene items={items} sum={sum} typed={typed} together={together} places={range.places} />
       </div>
 
-      <div className="cheer">
-        <p className={`message${solved ? " message-solved" : ""}`} role="status">
-          {solved ? `Meow! ${verdict?.message} +${points} ★` : (verdict?.message ?? "How many in all? Add them up!")}
-        </p>
-      </div>
+      {/* What to do, said by the chosen character; the cheer for a right answer is the splash. */}
+      <Guide lines={solved ? [] : [verdict?.message ?? "How many in all? Add them up!"]} />
 
       <div className="controls">
         <div className="keypad">

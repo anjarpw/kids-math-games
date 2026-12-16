@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource/bangers";
 import "@fontsource-variable/nunito";
 import "./globals.css";
+import { THEME_SCRIPT } from "@/components/character-theme";
 
 export const metadata: Metadata = {
   title: "Math Games",
@@ -17,7 +18,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en">
+    // The theme is set on <html> before React runs, from the chosen character.
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>{children}</body>
     </html>
   );

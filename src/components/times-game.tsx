@@ -8,6 +8,8 @@ import { SolvedSplash } from "./cheer-splash";
 import { FillQuestion } from "./fill-question";
 import { FinishSplash } from "./finish-splash";
 import { GameNav } from "./game-nav";
+import { Guide } from "./guide";
+import { useCharacter } from "./character";
 import { CellIcon, TimesBoard } from "./times-board";
 import { TurnBadge } from "./turn-badge";
 import { useSession } from "./use-session";
@@ -50,6 +52,7 @@ function savedStyle(): CellStyle {
  */
 export function TimesGame() {
   const session = useSession();
+  const { cheer } = useCharacter();
   const [product, setProduct] = useState(() => randomProduct());
   const [area, setArea] = useState({ rows: 1, cols: 1 });
   const [message, setMessage] = useState<string | null>(null);
@@ -187,11 +190,8 @@ export function TimesGame() {
         />
       </div>
 
-      <div className="cheer">
-        <p className={`message${solved ? " message-solved" : ""}`} role="status">
-          {solved ? `Meow! ${equation} = ${m * n}. +${points} ★` : (message ?? `Stretch the boxes from the corner: make ${plural(m, "row", "rows")} of ${n}!`)}
-        </p>
-      </div>
+      {/* What to do, said by the chosen character; the cheer for a right answer is the splash. */}
+      <Guide lines={solved ? [] : [message ?? `Stretch the boxes from the corner: make ${plural(m, "row", "rows")} of ${n}!`]} />
 
       <div className="controls">
         <div className="tour-pick" role="radiogroup" aria-label="Fill the boxes with">

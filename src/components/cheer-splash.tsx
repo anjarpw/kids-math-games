@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { CharacterPortrait, useCharacter } from "./character";
 import {
-  Cat,
   ConfettiShower,
   makeConfetti,
   type Confetti,
 } from "./celebration";
 
 /**
- * A big cheer over the page: the page shaded behind it, a big cat, and what
- * the cat says in a big speech balloon, with buttons at the bottom of the
+ * A big cheer over the page: the page shaded behind it, the chosen character
+ * big, and what they say in a big speech balloon, with buttons at the bottom of the
  * balloon. The main button gets the focus, so Enter presses it.
  */
 export function CheerSplash({
@@ -42,7 +42,7 @@ export function CheerSplash({
     >
       <ConfettiShower pieces={pieces} />
       <div className="cheer-splash-card">
-        <Cat />
+        <CharacterPortrait />
         <div ref={box} className="balloon">
           <h2 id={id} className="title">
             {title}
@@ -72,9 +72,10 @@ export function SolvedSplash({
   onNext: () => void;
   children?: ReactNode;
 }) {
+  const { cheer } = useCharacter();
   return (
     <CheerSplash
-      title="Meow!"
+      title={cheer}
       confetti={70}
       actions={
         <button type="button" className="primary" onClick={onNext}>

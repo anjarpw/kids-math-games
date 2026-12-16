@@ -2,10 +2,20 @@
 
 :root {
   color-scheme: light;
+  /* The theme follows the chosen character: blue-grey for the cat and Haskell, pink for Kinara and Queen. */
+  --page: #ccdce8;
+  --accent: #2a55c9;
+  --accent-shadow: #a9bfe0;
+}
+
+:root[data-theme="pink"] {
+  --page: #f7c6e7;
+  --accent: #b5007a;
+  --accent-shadow: #eb9fd3;
 }
 
 body {
-  background: #f3f4f7;
+  background: var(--page);
   font-family: "Nunito Variable", system-ui, sans-serif;
   font-weight: 900;
   overscroll-behavior: none;

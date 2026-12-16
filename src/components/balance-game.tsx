@@ -1,6 +1,8 @@
 "use client";
 
 import { GameNav } from "./game-nav";
+import { Guide } from "./guide";
+import { useCharacter } from "./character";
 import { useMemo, useState, type CSSProperties } from "react";
 import { added, BALANCE_TITLE, checkBalance, randomPuzzle } from "@/game/balance";
 import { emptyTray, type Counts, type Names, type Verdict } from "@/game/stocking";
@@ -24,6 +26,7 @@ export function BalanceGame({ rangeId, items: chosen }: { rangeId: RangeId; item
   const range = findRange(rangeId)!;
   // Only sets a balance can honestly weigh: no money, no eggs.
   const session = useSession(chosen, WEIGHABLE_SETS);
+  const { cheer } = useCharacter();
   const { items } = session;
   const names = useMemo(
     () => Object.fromEntries(PLACES.map((p) => [p, { one: items[p].name, many: items[p].plural }])) as Names,
@@ -84,11 +87,8 @@ export function BalanceGame({ rangeId, items: chosen }: { rangeId: RangeId; item
         <BalanceScene items={items} puzzle={puzzle} adding={adding} places={range.places} />
       </div>
 
-      <div className="cheer">
-        <p className={`message${solved ? " message-solved" : ""}`} role="status">
-          {solved ? `Meow! ${verdict?.message} +${points} ★` : (verdict?.message ?? "Add to the right tray until it balances!")}
-        </p>
-      </div>
+      {/* What to do, said by the chosen character; the cheer for a right answer is the splash. */}
+      <Guide lines={solved ? [] : [verdict?.message ?? "Add to the right tray until it balances!"]} />
 
       <div className="controls">
         <div className="steppers" style={{ "--places": range.places.length } as CSSProperties}>

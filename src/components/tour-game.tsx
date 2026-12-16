@@ -9,6 +9,7 @@ import { SolvedSplash } from "./cheer-splash";
 import { FillQuestion } from "./fill-question";
 import { FinishSplash } from "./finish-splash";
 import { GameNav } from "./game-nav";
+import { useCharacter } from "./character";
 import { TokenIcon, TourBoard } from "./tour-board";
 import { TurnBadge } from "./turn-badge";
 import { useSession } from "./use-session";
@@ -55,6 +56,7 @@ function moveList(moves: number[]) {
  */
 export function TourGame() {
   const session = useSession();
+  const { cheer } = useCharacter();
   const [sum, setSum] = useState(() => randomSum());
   const [trail, setTrail] = useState(() => [sum.a]);
   const [glide, setGlide] = useState(true);
@@ -251,7 +253,7 @@ export function TourGame() {
       <div className="cheer">
         <p className={`message${solved ? " message-solved" : ""}`} role="status">
           {solved
-            ? `Meow! ${equation} = ${answerOf(sum)}. +${points} ★`
+            ? `${cheer} ${equation} = ${answerOf(sum)}. +${points} ★`
             : (message ?? `Start on ${sum.a}. Make your moves add up to ${signed(goal)}!`)}
         </p>
       </div>

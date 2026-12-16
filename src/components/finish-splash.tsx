@@ -1,18 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useCharacter } from "./character";
 import { CheerSplash } from "./cheer-splash";
 import { MAX_SCORE } from "./use-session";
 
-function praise(score: number) {
+function praise(score: number, cheer: string) {
   const share = score / MAX_SCORE;
-  if (share === 1) return "Purr-fect! Every number right first time!";
-  if (share >= 0.8) return "Meow! You are a super counter!";
-  if (share >= 0.5) return "Meow! Great counting!";
-  return "Meow! You did all ten. Well done!";
+  if (share === 1) return `${cheer === "Meow!" ? "Purr-fect!" : "Perfect!"} Every number right first time!`;
+  if (share >= 0.8) return `${cheer} You are a super counter!`;
+  if (share >= 0.5) return `${cheer} Great counting!`;
+  return `${cheer} You did all ten. Well done!`;
 }
 
-/** The end of a game, over the page: the cat cheers and shows the score. */
+/** The end of a game, over the page: the chosen character cheers and shows the score. */
 export function FinishSplash({
   score,
   onAgain,
@@ -22,6 +23,7 @@ export function FinishSplash({
   onAgain: () => void;
   menuHref: string;
 }) {
+  const { cheer } = useCharacter();
   return (
     <CheerSplash
       title="Well done!"
@@ -37,7 +39,7 @@ export function FinishSplash({
         </>
       }
     >
-      <p className="balloon-text">{praise(score)}</p>
+      <p className="balloon-text">{praise(score, cheer)}</p>
       <p className="splash-score">
         <span>Stars</span>
         <strong>

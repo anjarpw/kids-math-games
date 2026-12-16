@@ -1,6 +1,8 @@
 "use client";
 
 import { GameNav } from "./game-nav";
+import { Guide } from "./guide";
+import { useCharacter } from "./character";
 import { useEffect, useMemo, useState } from "react";
 import { checkGuess, MAX_DIGITS } from "@/game/counting";
 import { randomTarget, type Names, type Verdict } from "@/game/stocking";
@@ -21,6 +23,7 @@ const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"] as const;
 export function CountingGame({ rangeId, items: chosen }: { rangeId: RangeId; items?: ItemSet }) {
   const range = findRange(rangeId)!;
   const session = useSession(chosen);
+  const { cheer } = useCharacter();
   const { items } = session;
   const names = useMemo(
     () => Object.fromEntries(PLACES.map((p) => [p, { one: items[p].name, many: items[p].plural }])) as Names,
@@ -99,11 +102,8 @@ export function CountingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
         <TableScene items={items} target={target} places={range.places} />
       </div>
 
-      <div className="cheer">
-        <p className={`message${solved ? " message-solved" : ""}`} role="status">
-          {solved ? `Meow! ${verdict?.message} +${points} ★` : (verdict?.message ?? `How many? Count the ${items.subject}!`)}
-        </p>
-      </div>
+      {/* What to do, said by the chosen character; the cheer for a right answer is the splash. */}
+      <Guide lines={solved ? [] : [verdict?.message ?? `How many? Count the ${items.subject}!`]} />
 
       <div className="controls">
         <output className={`answer${solved ? " answer-solved" : ""}`} aria-label="Your number">
