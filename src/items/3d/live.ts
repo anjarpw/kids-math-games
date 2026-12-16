@@ -93,7 +93,7 @@ export function removeRegion(region: Region) {
  * The placeholder of the piece drawn under a point of the screen, in a live
  * region inside `within`, as last drawn: the nearest one, if any.
  */
-export function pick(clientX: number, clientY: number, within: Element): Element | null {
+export function pick(clientX: number, clientY: number, within: Element, accept: (el: Element) => boolean = () => true): Element | null {
   let best: Element | null = null;
   for (const r of regions) {
     if (!within.contains(r.host)) continue;
@@ -103,7 +103,7 @@ export function pick(clientX: number, clientY: number, within: Element): Element
     const y = 1 - ((clientY - box.top) / box.height) * 2;
     if (Math.abs(x) > 1 || Math.abs(y) > 1) continue;
     for (const g of r.seen) {
-      const i = hitIn(g.seen, g.placed, x, y);
+      const i = hitIn(g.seen, g.placed, x, y, (j) => accept(g.els[j]));
       // Groups are drawn in order, later ones over earlier: the last hit wins.
       if (i >= 0) best = g.els[i];
     }

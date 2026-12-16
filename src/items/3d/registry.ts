@@ -1,14 +1,16 @@
-import { Box3, type Object3D } from "three";
+import { Box3, Mesh, type Object3D } from "three";
 import { candyModels } from "./candy";
 import { chocolateModels } from "./chocolate";
 import { balanceModel } from "./balance";
-import { isoRect, type Rect } from "./core";
+import { isInside, isoRect, type Rect } from "./core";
 import { matModel } from "./mat";
 import { donutModels } from "./donut";
 import { eggModels } from "./egg";
 import { milkModels } from "./milk";
+import { moneyModels } from "./money";
 import { sausageModels } from "./sausage";
 import { sushiModels } from "./sushi";
+import { timesModel } from "./times";
 import { tourModel } from "./tour";
 
 type Models = { ones: () => Object3D; tens: () => Object3D; hundreds: () => Object3D };
@@ -20,6 +22,7 @@ const SETS: Record<string, Models> = {
   candy: candyModels,
   sushi: sushiModels,
   sausage: sausageModels,
+  money: moneyModels,
 };
 
 /** Builds the model named "set/place", such as "egg/tens". */
@@ -31,6 +34,8 @@ export function buildModel(id: string): Object3D {
   if (set === "mat") return matModel([place, ...rest]);
   // The number tour's hundred board and its tokens: "tour/tile/37/plain", "tour/token/unicorn".
   if (set === "tour") return tourModel([place, ...rest]);
+  // The times grid's cells: "times/cell/empty", "times/cell/2/17".
+  if (set === "times") return timesModel([place, ...rest]);
   const models = SETS[set];
   if (!models || !(place in models)) throw new Error(`no model ${id}`);
   return models[place as keyof Models]();
@@ -41,7 +46,13 @@ const boxes = new Map<string, Box3>();
 export function modelBox(id: string): Box3 {
   let b = boxes.get(id);
   if (!b) {
-    b = new Box3().setFromObject(buildModel(id));
+    // What shows only on hover does not count.
+    const model = buildModel(id);
+    model.updateMatrixWorld(true);
+    b = new Box3();
+    model.traverse((o) => {
+      if (o instanceof Mesh && o.visible && !isInside(o)) b!.expandByObject(o, false);
+    });
     boxes.set(id, b);
   }
   return b;

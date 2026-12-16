@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { pinnedItemSet, randomItemSet, type ItemSet } from "@/items";
+import { useEffect, useState } from "react";
+import { ITEM_SETS, pinnedItemSet, randomItemSet, type ItemSet } from "@/items";
 
 /** Numbers in one game, before the cat's final cheer. */
 export const TURNS = 10;
@@ -12,15 +12,27 @@ export const MAX_SCORE = TURNS * BEST_POINTS;
 /**
  * One game of TURNS numbers: which turn it is, the score so far, and the
  * things being counted, which change at random every turn unless `chosen`
- * or ?items= in the address fixes them. Random, so browser only.
+ * or ?items= in the address fixes them; only ever from `sets`. Random, so
+ * browser only.
  */
-export function useSession(chosen?: ItemSet) {
-  const [pinned] = useState(() => chosen ?? pinnedItemSet());
-  const [items, setItems] = useState(() => pinned ?? randomItemSet());
+export function useSession(chosen?: ItemSet, sets: readonly ItemSet[] = ITEM_SETS) {
+  const [pinned] = useState(() => chosen ?? pinnedItemSet(sets));
+  const [items, setItems] = useState(() => pinned ?? randomItemSet(undefined, sets));
   const [turn, setTurn] = useState(1);
   const [score, setScore] = useState(0);
   const [misses, setMisses] = useState(0);
   const [finished, setFinished] = useState(false);
+
+  // A secret: Ctrl+I swaps to the next set of things, there and then.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!e.ctrlKey || e.altKey || e.metaKey || e.key.toLowerCase() !== "i") return;
+      e.preventDefault();
+      setItems((now) => sets[(sets.indexOf(now) + 1) % sets.length]);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sets]);
 
   return {
     items,
@@ -41,14 +53,14 @@ export function useSession(chosen?: ItemSet) {
       if (turn >= TURNS) return setFinished(true);
       setTurn(turn + 1);
       setMisses(0);
-      if (!pinned) setItems(randomItemSet(items));
+      if (!pinned) setItems(randomItemSet(items, sets));
     },
     restart() {
       setTurn(1);
       setScore(0);
       setMisses(0);
       setFinished(false);
-      if (!pinned) setItems(randomItemSet(items));
+      if (!pinned) setItems(randomItemSet(items, sets));
     },
   };
 }

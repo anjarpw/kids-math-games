@@ -60,8 +60,8 @@ export function TrayArea({ item, count, hidden = [], align = "xMid" }: { item: A
           onPointerEnter={(e) => !hidden.includes(n) && grow(n, e)}
           className={(shown && enlarged === n) || hidden.includes(n) ? "under-enlarged" : undefined}
         >
-          {/* The piece's art box, to find where it is on screen. */}
-          <rect data-box width={size.width} height={size.height} fill="none" />
+          {/* The piece's art box, to find where it is on screen; unpainted, but it takes the pointer, for hover. */}
+          <rect data-box width={size.width} height={size.height} fill="none" pointerEvents="all" />
           <Piece />
         </g>
       ))}

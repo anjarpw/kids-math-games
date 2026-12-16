@@ -2,6 +2,7 @@ import { GAMES } from "@/game/games";
 import { DEFAULT_ITEM_SET as items } from "@/items";
 import { ArtView } from "@/components/art";
 import { Menu, MenuChoice } from "@/components/menu";
+import { TimesBoard } from "@/components/times-board";
 import { TokenIcon } from "@/components/tour-board";
 
 export default function Home() {
@@ -22,6 +23,8 @@ export default function Home() {
               <ArtView item={items.tens} className="art-tens" />
             ) : game.id === "tour" ? (
               <TokenIcon kind="van" className="art art-van" />
+            ) : game.id === "times" ? (
+              <TimesBoard className="art art-grid" rows={2} cols={3} size={3} measured={false} />
             ) : undefined
           }
           name={game.name}

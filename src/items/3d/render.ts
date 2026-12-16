@@ -36,7 +36,7 @@ async function renderLayers(id: string, scale: number): Promise<Layers> {
   const width = Math.max(1, Math.round(rect.width * px));
   const height = Math.max(1, Math.round(rect.height * px));
   if (!hasWrapper(id)) return { base: await picture(id, width, height, "show") };
-  return { base: await picture(id, width, height, "hide"), wrapper: await picture(id, width, height, "only") };
+  return { base: await picture(id, width, height, "base"), wrapper: await picture(id, width, height, "only") };
 }
 
 /* One picture at a time, each made once. */

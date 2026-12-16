@@ -5,7 +5,7 @@ import { useMemo, useState, type CSSProperties } from "react";
 import { added, BALANCE_TITLE, checkBalance, randomPuzzle } from "@/game/balance";
 import { emptyTray, type Counts, type Names, type Verdict } from "@/game/stocking";
 import { findRange, type RangeId } from "@/game/ranges";
-import type { ItemSet } from "@/items";
+import { WEIGHABLE_SETS, type ItemSet } from "@/items";
 import { PLACES, type Place } from "@/items/types";
 import { ArtView } from "./art";
 import { BalanceScene } from "./balance-scene";
@@ -22,7 +22,8 @@ import "./game.css";
  */
 export function BalanceGame({ rangeId, items: chosen }: { rangeId: RangeId; items?: ItemSet }) {
   const range = findRange(rangeId)!;
-  const session = useSession(chosen);
+  // Only sets a balance can honestly weigh: no money, no eggs.
+  const session = useSession(chosen, WEIGHABLE_SETS);
   const { items } = session;
   const names = useMemo(
     () => Object.fromEntries(PLACES.map((p) => [p, { one: items[p].name, many: items[p].plural }])) as Names,

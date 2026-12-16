@@ -36,7 +36,8 @@ export function isoRect(model: Object3D, pad = 2): Rect {
   let y1 = -Infinity;
   const v = new Vector3();
   model.traverse((o) => {
-    if (!(o instanceof Mesh) || !o.visible) return;
+    // What shows only on hover does not count: the piece keeps its size.
+    if (!(o instanceof Mesh) || !o.visible || isInside(o)) return;
     const pos = (o.geometry as BufferGeometry).attributes.position;
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
@@ -110,6 +111,22 @@ export function group(...objects: Object3D[]): Group {
 export function wrapper<T extends Object3D>(object: T): T {
   object.userData.wrapper = true;
   return object;
+}
+
+/**
+ * Marks what shows only while the packaging is off (on hover): the opposite of
+ * `wrapper`. For a piece whose insides would not fit inside it, such as a thin
+ * $100 bill opening up into a tall pile of ten $10 bills.
+ */
+export function inside<T extends Object3D>(object: T): T {
+  object.userData.inside = true;
+  return object;
+}
+
+/** Whether an object is, or is in, what `inside` marks. */
+export function isInside(object: Object3D): boolean {
+  for (let o: Object3D | null = object; o; o = o.parent) if (o.userData.inside) return true;
+  return false;
 }
 
 /** Whether an object is, or is inside, packaging marked by `wrapper`. */

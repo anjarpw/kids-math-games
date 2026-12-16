@@ -6,6 +6,7 @@ import { pick } from "@/items/3d/live";
 import type { Look } from "@/items/3d/tour";
 import { TOKEN_NAMES, TOKENS, type TokenKind } from "@/items/3d/tour-tokens";
 import { SolvedSplash } from "./cheer-splash";
+import { FillQuestion } from "./fill-question";
 import { FinishSplash } from "./finish-splash";
 import { GameNav } from "./game-nav";
 import { TokenIcon, TourBoard } from "./tour-board";
@@ -312,7 +313,15 @@ export function TourGame() {
       </div>
 
       {asking && (
-        <TourQuestion equation={equation} typed={typed} note={askNote} goal={goal} onPress={press} onErase={erase} onAnswer={answer} />
+        <FillQuestion
+          lead={`Yes! Your moves make ${signed(goal)}. So…`}
+          equation={equation}
+          typed={typed}
+          note={askNote ?? "Type the number your token landed on."}
+          onPress={press}
+          onErase={erase}
+          onAnswer={answer}
+        />
       )}
 
       {solved && !session.finished && (
@@ -325,58 +334,5 @@ export function TourGame() {
 
       {session.finished && <FinishSplash score={session.score} onAgain={playAgain} menuHref="/" />}
     </main>
-  );
-}
-
-const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"] as const;
-
-/**
- * The question once the moves add up: so, what is the sum? It pops up beside
- * the board, not over it, so the number the token stands on can be read.
- */
-function TourQuestion({
-  equation,
-  typed,
-  note,
-  goal,
-  onPress,
-  onErase,
-  onAnswer,
-}: {
-  equation: string;
-  typed: string;
-  note: string | null;
-  goal: number;
-  onPress: (digit: string) => void;
-  onErase: () => void;
-  onAnswer: () => void;
-}) {
-  const ok = useRef<HTMLButtonElement>(null);
-  useEffect(() => ok.current?.focus(), []);
-  return (
-    <div className="tour-ask" role="dialog" aria-label="What is the sum?">
-      <p className="tour-ask-lead">Yes! Your moves make {signed(goal)}. So…</p>
-      <p className="tour-ask-sum">
-        {equation} = <span className={`tour-ask-blank${typed ? " tour-ask-typed" : ""}`}>{typed || "?"}</span>
-      </p>
-      <p className="tour-ask-note" role="status">
-        {note ?? "Type the number your token landed on."}
-      </p>
-      <div className="keypad">
-        {DIGITS.map((k) => (
-          <button key={k} type="button" className="key" onClick={() => onPress(k)}>
-            {k}
-          </button>
-        ))}
-      </div>
-      <div className="actions">
-        <button type="button" className="secondary" onClick={onErase} disabled={typed === ""} aria-label="Erase the last digit">
-          Erase
-        </button>
-        <button ref={ok} type="button" className="primary" onClick={onAnswer}>
-          OK
-        </button>
-      </div>
-    </div>
   );
 }

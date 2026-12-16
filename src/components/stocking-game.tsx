@@ -1,7 +1,7 @@
 "use client";
 
 import { GameNav } from "./game-nav";
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import {
   check,
   countLabel,
@@ -9,7 +9,6 @@ import {
   MAX_ON_TRAY,
   randomTarget,
   split,
-  VALUE,
   type Counts,
   type Names,
   type Verdict,
@@ -18,7 +17,6 @@ import { findRange, type RangeId } from "@/game/ranges";
 import type { ItemSet } from "@/items";
 import { PLACES, type Place } from "@/items/types";
 import { ArtView } from "./art";
-import { SMALLER } from "./breakdown";
 import { SolvedSplash } from "./cheer-splash";
 import { ArrivalFlight, type Arrival } from "./arrival";
 import { FinishSplash } from "./finish-splash";
@@ -302,27 +300,36 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
 
       <div className="cheer">
         <p className={`message${solved ? " message-solved" : ""}`} role="status">
-          {solved ? `Meow! ${verdict?.message} +${points} ★` : (verdict?.message ?? "Make this number! Drag or tap.")}
+          {solved ? `Meow! ${verdict?.message} +${points} ★` : (verdict?.message ?? "Make this number! Use + and −.")}
         </p>
       </div>
 
       <div className="controls">
-        <div className="shelf">
+        {/* As in the balance: each kind's picture, and − and + to take one away or add one. */}
+        <div className="steppers" style={{ "--places": range.places.length } as CSSProperties}>
           {range.places.map((place) => (
-            <div key={place} className={`slot${items[place].zoom ? " slot-zoom" : ""}`}>
-              <button
-                type="button"
-                className={`source source-${place}`}
-                disabled={solved}
-                aria-label={`Add 1 ${names[place].one}`}
-                title={items[place].description}
-                {...draggable(place, "shelf")}
-              >
-                <ArtView item={items[place]} part={SMALLER[place] ? items[SMALLER[place]] : undefined} className={`art-${place}`} />
-                <span>
-                  {names[place].one} = {VALUE[place]}
+            <div key={place} className="stepper" role="group" aria-label={`${names[place].many} on the tray`} title={items[place].description}>
+              <span className="stepper-icon">
+                <ArtView item={items[place]} className={`art-${place}`} still />
+              </span>
+              <span className="stepper-row">
+                <button type="button" className="step" disabled={solved || tray[place] === 0} onClick={() => change(place, -1)} aria-label={`Take away 1 ${names[place].one}`}>
+                  −
+                </button>
+                <span className="stepper-count" aria-live="polite">
+                  {tray[place]}
                 </span>
-              </button>
+                <button
+                  type="button"
+                  className="step"
+                  disabled={solved || tray[place] >= MAX_ON_TRAY[place]}
+                  // The new piece flies in from the picture above.
+                  onClick={(e) => change(place, 1, e.currentTarget.closest(".stepper")?.querySelector(".art")?.getBoundingClientRect())}
+                  aria-label={`Add 1 ${names[place].one}`}
+                >
+                  +
+                </button>
+              </span>
             </div>
           ))}
         </div>

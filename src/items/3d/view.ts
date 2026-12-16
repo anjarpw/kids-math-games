@@ -19,7 +19,7 @@ import {
   type Material,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { COS, isWrapper, paint, project, type Rect } from "./core";
+import { COS, isInside, isWrapper, paint, project, type Rect } from "./core";
 import { buildModel } from "./registry";
 
 /*
@@ -42,13 +42,18 @@ const UP = new Vector3(0, 1, 0);
 /** Where the camera has swung to from the isometric angle: round the group (yaw, to the right) and up (pitch). */
 export type Turn = { yaw: number; pitch: number };
 export const STILL: Turn = { yaw: 0, pitch: 0 };
-/** What to draw of a piece's packaging: all of it, none of it, or only it (hidden behind what it holds). */
-export type WrapperMode = "show" | "hide" | "only";
+/**
+ * What to draw of a piece's packaging: all of it, none of it (and what shows
+ * only on hover), or only it (hidden behind what it holds). "base" is for still
+ * pictures: no packaging, and nothing of what shows only on hover.
+ */
+export type WrapperMode = "show" | "hide" | "only" | "base";
 
 /** A piece ready to draw: its meshes merged by material, in a holder that places it. */
 type Ready = {
   holder: Group;
-  parts: { mesh: Mesh; wrapper: boolean; material: Material }[];
+  /** `inside`: drawn only while the packaging is off. */
+  parts: { mesh: Mesh; wrapper: boolean; inside: boolean; material: Material }[];
   hasWrapper: boolean;
   /** The space it takes, around its own origin. */
   bounds: Box3;
@@ -132,24 +137,29 @@ function prepare(id: string): Ready {
   if (r) return r;
   const model = buildModel(id);
   model.updateMatrixWorld(true);
-  const bins = new Map<string, { material: Material; wrapper: boolean; geometries: BufferGeometry[] }>();
+  const bins = new Map<string, { material: Material; wrapper: boolean; inside: boolean; geometries: BufferGeometry[] }>();
   model.traverse((o) => {
     if (!(o instanceof Mesh) || !o.visible) return;
     const wrapper = isWrapper(o);
+    const within = isInside(o);
     for (const { geometry, material } of pieces(o)) {
-      const key = `${material.uuid}|${wrapper}`;
+      const key = `${material.uuid}|${wrapper}|${within}`;
       let bin = bins.get(key);
-      if (!bin) bins.set(key, (bin = { material, wrapper, geometries: [] }));
+      if (!bin) bins.set(key, (bin = { material, wrapper, inside: within, geometries: [] }));
       bin.geometries.push(geometry);
     }
   });
   const holder = new Group();
-  const parts = [...bins.values()].map(({ material, wrapper, geometries }) => {
+  const parts = [...bins.values()].map(({ material, wrapper, inside, geometries }) => {
     const mesh = new Mesh(mergeGeometries(geometries, false)!, material);
     holder.add(mesh);
-    return { mesh, wrapper, material };
+    return { mesh, wrapper, inside, material };
   });
-  r = { holder, parts, hasWrapper: parts.some((p) => p.wrapper), bounds: new Box3().setFromObject(holder), outline: outlineOf(parts.map((p) => p.mesh)) };
+  // Its size leaves out what shows only on hover.
+  const solid = parts.filter((p) => !p.inside).map((p) => p.mesh);
+  const bounds = new Box3();
+  for (const m of solid) bounds.expandByObject(m);
+  r = { holder, parts, hasWrapper: parts.some((p) => p.wrapper), bounds, outline: outlineOf(solid) };
   ready.set(id, r);
   return r;
 }
@@ -294,7 +304,7 @@ const eye = new PerspectiveCamera();
  * picture (x and y from -1 to 1, up positive): the index of the nearest one
  * hit, or -1.
  */
-export function hitIn(seen: Seen, placed: Placed[], x: number, y: number): number {
+export function hitIn(seen: Seen, placed: Placed[], x: number, y: number, accept: (index: number) => boolean = () => true): number {
   eye.projectionMatrix.copy(seen.projection);
   eye.projectionMatrixInverse.copy(seen.projection).invert();
   eye.matrixWorld.copy(seen.world);
@@ -303,6 +313,7 @@ export function hitIn(seen: Seen, placed: Placed[], x: number, y: number): numbe
   let best = -1;
   let nearest = Infinity;
   placed.forEach((p, i) => {
+    if (!accept(i)) return;
     const r = prepare(p.id);
     r.holder.position.set(p.u, p.lift ?? 0, p.v);
     standing(p, r.holder.quaternion);
@@ -384,7 +395,7 @@ export function drawGroup(placed: Placed[], floor: Slab | null, frame: Rect, box
     const opacity = p.opacity ?? 1;
     r.holder.scale.setScalar(p.scale);
     for (const part of r.parts) {
-      part.mesh.visible = !(part.wrapper && p.wrapper === "hide");
+      part.mesh.visible = part.inside ? p.wrapper === "hide" : !(part.wrapper && (p.wrapper === "hide" || p.wrapper === "base"));
       part.mesh.material = p.wrapper === "only" && !part.wrapper ? depthOnly : opacity < 1 ? fade(part.material, opacity) : part.material;
     }
     s.add(r.holder);
