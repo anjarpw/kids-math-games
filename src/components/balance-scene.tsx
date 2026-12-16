@@ -6,7 +6,6 @@ import type { ItemSet } from "@/items";
 import type { Place } from "@/items/types";
 import type { Puzzle } from "@/game/balance";
 import { split } from "@/game/stocking";
-import { keyLabel, layKeyRow, TableKey } from "./table-scene";
 import { HoverParts, partOf } from "./breakdown";
 
 /*
@@ -37,7 +36,6 @@ const SCREEN_H = 56;
 const DIGIT = 40;
 const PITCH = 30;
 /** The key is drawn bigger than the pieces in the trays, so its labels can be read. */
-const KEY_SCALE = 1.3;
 
 /** How the pieces of a place stand in a grid: so many front to back in a column, so far apart. */
 const ACROSS: Record<Place, number> = { hundreds: 3, tens: 5, ones: 5 };
@@ -289,7 +287,6 @@ export function BalanceScene({
     };
     return { feet, ...zone(feet, places) };
   }, [items, places]);
-  const key = useMemo(() => layKeyRow(items, places), [items, places]);
 
   const depth = room.depth + 2 * PAD;
   const leftW = room.width + 2 * PAD;
@@ -324,10 +321,7 @@ export function BalanceScene({
   const sx1 = Math.max(...corners.map((c) => c.x)) + MARGIN;
   const sy0 = Math.min(...corners.map((c) => c.y)) - MARGIN;
   const sy1 = Math.max(...corners.map((c) => c.y)) + MARGIN;
-  // The key above the scale's left end: the scale is wide, so there is room above it.
-  const keyX = sx0;
-  const keyY = sy0 - key.height * KEY_SCALE;
-  const top = keyY;
+  const top = sy0;
   const bottom = sy1;
 
   const weight = lean(puzzle.left, puzzle.right + adding);
@@ -338,9 +332,6 @@ export function BalanceScene({
       transform: `translateY(${dy}px)`,
       "--lift": TRAY_Y - dy,
     }) as CSSProperties;
-  const keyText = key.entries
-    .map((e) => `one ${keyLabel(items, e.place)}`)
-    .join(", ");
   const reading = weight > 0 ? "left" : weight < 0 ? "right" : null;
 
   return (
@@ -349,12 +340,8 @@ export function BalanceScene({
       viewBox={`${sx0} ${top} ${sx1 - sx0} ${bottom - top}`}
       preserveAspectRatio="xMidYMid meet"
       role="img"
-      aria-label={`A scale. The left tray holds ${puzzle.left}. The right tray holds ${puzzle.right}, and ${adding} you added. ${reading ? `The needle leans to the ${reading}: that side is heavier.` : "The needle points straight up: they weigh the same."} Key: ${keyText}.`}
+      aria-label={`A scale. The left tray holds ${puzzle.left}. The right tray holds ${puzzle.right}, and ${adding} you added. ${reading ? `The needle leans to the ${reading}: that side is heavier.` : "The needle points straight up: they weigh the same."}`}
     >
-      <g transform={`translate(${keyX} ${keyY}) scale(${KEY_SCALE})`}>
-        <TableKey items={items} keyLayout={key} />
-      </g>
-
       {/* The scale keeps to its own room, clear of the key. */}
       <g
         data-group="scale"

@@ -19,19 +19,25 @@ const KEY_PAD = 20;
 const KEY_FONT = 26;
 const KEY_LINE = 40; // room for a label under its piece
 const KEY_GAP = 18;
+/** The label is two lines, the name and then what it is worth: room for the second. */
+const KEY_SECOND = KEY_FONT * 1.15;
 
 export const keyLabel = (items: ItemSet, place: Place) => `${items[place].name} = ${VALUE[place]}`;
+/** The label's two lines: "box", then "100". */
+const keyLines = (items: ItemSet, place: Place) => [items[place].name, String(VALUE[place])];
+/** How wide the label is, roughly, for bold text: its longer line. */
+const labelWidth = (items: ItemSet, place: Place) => Math.max(...keyLines(items, place).map((l) => l.length)) * KEY_FONT * 0.58;
 
 export function layKey(items: ItemSet, places: readonly Place[]) {
   const shown = BACK_TO_FRONT.filter((p) => places.includes(p));
   // Wide enough for the widest piece, and for its label (a rough width for bold text).
-  const inner = Math.max(...shown.map((p) => Math.max(items[p].size.width, keyLabel(items, p).length * KEY_FONT * 0.58)));
+  const inner = Math.max(...shown.map((p) => Math.max(items[p].size.width, labelWidth(items, p))));
   const width = inner + 2 * KEY_PAD;
   let top = MARGIN;
   const entries = shown.map((place) => {
     const { width: w, height: h } = items[place].size;
     const entry = { place, x: KEY_PAD + (inner - w) / 2, y: top + KEY_PAD, label: top + KEY_PAD + h + KEY_LINE * 0.75 };
-    top += h + KEY_LINE + KEY_GAP;
+    top += h + KEY_LINE + KEY_SECOND + KEY_GAP;
     return entry;
   });
   return { entries, width, height: top - KEY_GAP + 2 * KEY_PAD + MARGIN, inner };
@@ -44,12 +50,12 @@ export function layKeyRow(items: ItemSet, places: readonly Place[]): KeyLayout {
   let x = KEY_PAD;
   const entries = shown.map((place) => {
     const { width: w, height: h } = items[place].size;
-    const room = Math.max(w, keyLabel(items, place).length * KEY_FONT * 0.58);
+    const room = Math.max(w, labelWidth(items, place));
     const entry = { place, x: x + (room - w) / 2, y: MARGIN + KEY_PAD + tallest - h, label: MARGIN + KEY_PAD + tallest + KEY_LINE * 0.75, labelX: x + room / 2 };
     x += room + KEY_GAP * 2;
     return entry;
   });
-  return { entries, width: x - KEY_GAP * 2 + KEY_PAD, height: MARGIN + 2 * KEY_PAD + tallest + KEY_LINE + MARGIN };
+  return { entries, width: x - KEY_GAP * 2 + KEY_PAD, height: MARGIN + 2 * KEY_PAD + tallest + KEY_LINE + KEY_SECOND + MARGIN };
 }
 
 type KeyLayout = { entries: { place: Place; x: number; y: number; label: number; labelX?: number }[]; width: number; height: number };
@@ -70,7 +76,11 @@ export function TableKey({ items, keyLayout: key }: { items: ItemSet; keyLayout:
           <g key={place} data-group={`key-${place}`} data-room={`${x} ${y} ${items[place].size.width} ${items[place].size.height}`}>
             <g transform={`translate(${x} ${y})`}>{smaller ? <Breakdown whole={items[place]} part={items[smaller]} /> : <Piece />}</g>
             <text x={labelX ?? key.width / 2} y={label} textAnchor="middle" fontSize={KEY_FONT} className="table-key-label">
-              {keyLabel(items, place)}
+              {keyLines(items, place).map((line, i) => (
+                <tspan key={i} x={labelX ?? key.width / 2} dy={i ? KEY_SECOND : 0}>
+                  {line}
+                </tspan>
+              ))}
             </text>
           </g>
         );
@@ -168,16 +178,22 @@ export function TableScene({ items, target, places }: { items: ItemSet; target: 
  * with what it is worth under it, a bar or a box turning into the ten it is
  * made of and back. For the top of a game's board.
  */
+/** Extra room in the legend's panel above its pieces, in the picture's units: about 20px on a tablet. */
+const LEGEND_TOP = 31;
+
 export function Legend({ items, places }: { items: ItemSet; places: readonly Place[] }) {
   const key = useMemo(() => layKeyRow(items, places), [items, places]);
   return (
     <LiveSvg
       className="legend"
-      viewBox={`0 ${MARGIN / 2} ${key.width} ${key.height - MARGIN}`}
+      // Cropped to the white panel, so its edges line up with the controls beside it.
+      viewBox={`${KEY_PAD / 2} ${MARGIN - LEGEND_TOP} ${key.width - KEY_PAD} ${key.height - 2 * MARGIN + LEGEND_TOP}`}
       preserveAspectRatio="xMinYMid meet"
       role="img"
       aria-label={`Key: ${key.entries.map((e) => `one ${keyLabel(items, e.place)}`).join(", ")}.`}
     >
+      {/* More room above the pieces: the panel, grown upward; the key's own panel lies over its lower part. */}
+      <rect x={KEY_PAD / 2} y={MARGIN - LEGEND_TOP} width={key.width - KEY_PAD} height={key.height - 2 * MARGIN + LEGEND_TOP} rx={24} className="table-key-panel" />
       <TableKey items={items} keyLayout={key} />
     </LiveSvg>
   );

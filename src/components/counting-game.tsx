@@ -97,7 +97,6 @@ export function CountingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
       </header>
 
       <div className="board board-table">
-        <Legend items={items} places={range.places} />
         <TableScene items={items} target={target} places={range.places} />
       </div>
 
@@ -105,6 +104,8 @@ export function CountingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
       <Guide lines={solved ? [] : [verdict?.message ?? `How many? Count the ${items.subject}!`]} />
 
       <div className="controls">
+        {/* The legend: what each piece is worth, here in the column with the answer. */}
+        <Legend items={items} places={range.places} />
         <output className={`answer${solved ? " answer-solved" : ""}`} aria-label="Your number">
           {typed || "?"}
         </output>

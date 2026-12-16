@@ -106,7 +106,6 @@ export function AdditionGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
       </header>
 
       <div className="board board-sum">
-        <Legend items={items} places={range.places} />
         <AdditionScene items={items} sum={sum} typed={typed} together={together} />
       </div>
 
@@ -114,6 +113,8 @@ export function AdditionGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
       <Guide lines={solved ? [] : [verdict?.message ?? "How many in all? Add them up!"]} />
 
       <div className="controls">
+        {/* The legend: what each piece is worth, here in the column with the answer. */}
+        <Legend items={items} places={range.places} />
         <div className="keypad">
           {KEYS.map((k) => (
             <button key={k} type="button" className="key" disabled={solved} onClick={() => press(k)}>

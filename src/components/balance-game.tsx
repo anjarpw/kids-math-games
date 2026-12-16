@@ -2,6 +2,7 @@
 
 import { GameNav } from "./game-nav";
 import { Guide } from "./guide";
+import { Legend } from "./table-scene";
 import { useState, type CSSProperties } from "react";
 import { added, BALANCE_TITLE, checkBalance, randomPuzzle } from "@/game/balance";
 import { emptyTray, type Counts, type Verdict } from "@/game/stocking";
@@ -85,6 +86,8 @@ export function BalanceGame({ rangeId, items: chosen }: { rangeId: RangeId; item
       <Guide lines={solved ? [] : [verdict?.message ?? "Add to the right tray until it balances!"]} />
 
       <div className="controls">
+        {/* The legend: what each piece is worth, here in the column with the answer. */}
+        <Legend items={items} places={range.places} />
         <div className="steppers" style={{ "--places": range.places.length } as CSSProperties}>
           {range.places.map((place) => (
             <div key={place} className="stepper" role="group" aria-label={`${items[place].plural} to add`}>

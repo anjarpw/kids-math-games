@@ -26,7 +26,8 @@
   width: 100%;
   /* A twentieth of the screen clear on every side (more on a notched screen), with the content up to 880px wide inside. */
   max-width: calc(880px + 10vw);
-  height: 100dvh;
+  /* Zoomed on a computer (see screen-scale.ts), still exactly the window's height. */
+  height: calc(100dvh / var(--ui, 1));
   margin: 0 auto;
   padding: max(5vh, env(safe-area-inset-top)) max(5vw, env(safe-area-inset-right)) max(5vh, env(safe-area-inset-bottom))
     max(5vw, env(safe-area-inset-left));
@@ -53,7 +54,8 @@
 .title {
   font-family: Bangers, Impact, sans-serif;
   font-weight: 400;
-  font-size: clamp(2.5rem, 9dvh, 72px);
+  /* Scaled to the screen both ways, so a tablet held upright keeps a title to one line. */
+  font-size: clamp(2.25rem, min(7dvh, 5.5vw), 60px);
   line-height: 1;
   letter-spacing: 2px;
   text-align: center;
@@ -70,7 +72,7 @@
 /* Level menu */
 /* Menus shrink with the window's height, so they always fit without scrolling. */
 .menu { align-items: center; justify-content: center; gap: clamp(2px, 1.2dvh, var(--space-10)); text-align: center; overflow: hidden; }
-.menu .title { font-size: min(13vw, clamp(2.25rem, 11dvh, 90px)); letter-spacing: 3px; }
+.menu .title { font-size: min(9vw, clamp(2.25rem, 9dvh, 76px)); letter-spacing: 3px; }
 .fact { font-size: clamp(16px, 3.2dvh, 22px); line-height: 1.35; }
 .levels { display: grid; gap: clamp(6px, 1.8dvh, var(--space-14)); width: min(100%, 24rem); margin-top: clamp(4px, 2dvh, var(--space-16)); }
 .game .level {
@@ -94,7 +96,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .menu { position: relative; }
 .level .art { width: 4.5rem; max-height: clamp(2.5rem, 9dvh, 4.5rem); }
 .level-description { grid-column: 2; font-size: clamp(14px, 2.6dvh, 17px); line-height: 1.35; font-weight: 700; }
-.level-name { font-size: clamp(18px, 3.6dvh, 24px); line-height: 1.3; align-self: end; }
+.level-name { font-size: clamp(17px, 3dvh, 22px); line-height: 1.3; align-self: end; }
 .level-range { font-size: clamp(15px, 3dvh, 20px); line-height: 1.35; align-self: start; }
 .footnote { margin-top: clamp(4px, 2.5dvh, var(--space-24)); font-size: 17px; line-height: 23px; font-weight: 700; }
 
@@ -117,7 +119,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 /* The zeros that show what a digit is worth: small and pale, only a hint. */
 .digit-zeros { font-size: 0.45em; color: var(--title); opacity: 0.55; margin-left: 0.04em; }
 /* Stocking: the number's parts above the tray (700 + 80 + 4 = 784), and under each column how many pieces. */
-.board-stock { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.board-stock { grid-template-rows: auto minmax(0, 1fr) auto; }
 .definition { grid-column: 1 / -1; text-align: center; font-size: min(max(1.75rem, 8dvh), 72px, 8.5vw); font-weight: 900; line-height: 1; padding-bottom: var(--space-6); white-space: nowrap; }
 .definition-sign { color: var(--title); opacity: 0.7; }
 .definition-total { color: var(--title); }
@@ -260,7 +262,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   box-shadow: 0 0 0 6px #ffe27a, 0 24px 60px rgb(0 0 0 / 0.3);
   color: var(--bubble-ink);
   text-align: center;
-  font-size: clamp(22px, 3.6dvh, 34px);
+  font-size: clamp(20px, 3dvh, 28px);
   font-weight: 800;
   line-height: 1.3;
   text-wrap: balance;
@@ -272,7 +274,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .balloon::after { content: ""; position: absolute; clip-path: polygon(100% 0, 0 100%, 100% 70%); }
 .balloon::before { left: -44px; bottom: 14%; width: 52px; height: 52px; background: #ffe27a; }
 .balloon::after { left: -34px; bottom: calc(14% + 8px); width: 40px; height: 38px; background: var(--surface); }
-.game .balloon .title { font-size: clamp(2.75rem, 10dvh, 5.5rem); line-height: 1; }
+.game .balloon .title { font-size: clamp(2.5rem, 8dvh, 4.5rem); line-height: 1; }
 .balloon-text { margin: 0; }
 .balloon-points { margin: 0; padding: var(--space-4) var(--space-24); border-radius: var(--radius-chip); background: #fff3c4; color: var(--title); font-size: 1.25em; font-weight: 900; }
 .balloon .definition { font-size: clamp(1.75rem, 6dvh, 3.25rem); padding: 0; }
@@ -283,7 +285,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   place-items: center;
   min-height: clamp(3.25rem, 8dvh, 4.5rem);
   border-radius: var(--radius-chip);
-  font-size: clamp(22px, 3.6dvh, 32px);
+  font-size: clamp(20px, 3dvh, 28px);
   text-decoration: none;
 }
 .balloon .actions .secondary { flex: 1; background: var(--title-shadow); color: var(--on-surface); }
@@ -415,7 +417,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .game .tour-pick-one { flex: 1; display: grid; place-items: center; min-height: 3.25rem; padding: var(--space-4); border-radius: var(--radius-chip); background: var(--surface); box-shadow: inset 0 0 0 2px transparent; }
 .game .tour-pick-one.tour-picked { box-shadow: inset 0 0 0 3px var(--title); background: color-mix(in srgb, var(--title) 10%, #fff); }
 .tour-pick-art { height: clamp(2.25rem, 6dvh, 3rem); width: auto; }
-.tour-sum { white-space: nowrap; font-size: clamp(2rem, 6dvh, 3.25rem); font-weight: 900; }
+.tour-sum { white-space: nowrap; font-size: clamp(1.75rem, 5dvh, 2.75rem); font-weight: 900; }
 .tour-blank { color: var(--title); }
 .tour-moves { display: flex; align-items: center; gap: var(--space-10); min-height: 3rem; padding: var(--space-6) var(--space-14); border-radius: var(--radius-chip); background: var(--surface); font-weight: 800; }
 .tour-chips { flex: 1; display: flex; flex-wrap: wrap; gap: var(--space-4); }
@@ -467,12 +469,12 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   background: var(--surface);
   color: var(--bubble-ink);
   text-align: center;
-  font-size: clamp(2.5rem, 7dvh, 4rem);
+  font-size: clamp(2.25rem, 6dvh, 3.25rem);
   line-height: 1.2;
 }
 .answer-solved { color: var(--title); }
 .keypad { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-6); }
-.game .key { min-height: 3rem; border-radius: var(--radius-chip); font-size: 26px; }
+.game .key { min-height: 3rem; border-radius: var(--radius-chip); font-size: clamp(20px, 3dvh, 24px); }
 .game .key:disabled { opacity: 0.45; }
 
 /* Short windows: menu choices side by side, two to a row. */
@@ -495,11 +497,17 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   .play .board { grid-column: 1; grid-row: 2 / -1; }
   .play .controls { grid-column: 2; grid-row: 3; }
   /* The guide, big, floats over the board's bottom-left corner; a tap goes through it to the board. */
+  /* A strip at the bottom of the board is kept clear for the guide, so it covers nothing there. */
+  .play .board { padding-bottom: 17dvh; }
   .play .guide { position: fixed; z-index: 5; left: max(2vw, env(safe-area-inset-left)); bottom: max(2dvh, env(safe-area-inset-bottom)); max-width: calc(100vw - clamp(20rem, 28vw, 27rem) - 10vw); pointer-events: none; }
-  .play .guide-face { width: min(15rem, 32dvh); height: min(15rem, 32dvh); border-width: 8px; }
-  .play .guide-bubble { max-width: 34rem; padding: var(--space-16) var(--space-24); border-width: 4px; border-radius: 30px; box-shadow: 6px 6px 0 var(--bubble-ink); font-size: clamp(20px, 3.6dvh, 32px); }
-  .play .guide-bubble:last-child::before { left: -30px; bottom: 22px; width: 30px; height: 32px; }
-  .play .guide-bubble:last-child::after { left: -20px; bottom: 28px; width: 24px; height: 22px; }
+  /* About 15% of the screen's height, whatever the screen. */
+  .play .guide-face { width: 15dvh; height: 15dvh; border-width: 5px; }
+  .play .guide-bubble { max-width: 28rem; padding: var(--space-10) var(--space-16); border-width: 4px; border-radius: 30px; box-shadow: 6px 6px 0 var(--bubble-ink); font-size: clamp(15px, 2.3dvh, 22px); }
+  /* The same tail, for the bigger bubble's 4px border. */
+  .play .guide-bubble:last-child::before,
+  .play .guide-bubble:last-child::after { left: -34px; bottom: calc(min(50%, 36px) - 25px); width: 37px; height: 38.5px; }
+  .play .guide-bubble:last-child::before { clip-path: polygon(34px 0, 0 38.5px, 34px 27.2px); }
+  .play .guide-bubble:last-child::after { clip-path: polygon(12.8px 30px, 37px 2.6px, 37px 22px); }
   .play .tour-ask { position: static; grid-column: 2; grid-row: 2 / -1; align-self: end; }
   .play .message { font-size: 22px; }
   .game.play .source { font-size: 17px; }
@@ -557,7 +565,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 
 /* The guide: the chosen character at the bottom left, saying what to do in comic speech bubbles. */
 .guide { display: flex; align-items: flex-end; gap: var(--space-16); }
-.guide-face { flex: none; width: 8rem; height: 8rem; border: 4px solid var(--surface); border-radius: 50%; object-fit: cover; box-shadow: 0 3px 10px rgb(0 0 0 / 0.18); }
+.guide-face { flex: none; width: min(6.5rem, 11dvh); height: min(6.5rem, 11dvh); border: 4px solid var(--surface); border-radius: 50%; object-fit: cover; box-shadow: 0 3px 10px rgb(0 0 0 / 0.18); }
 /* Read top to bottom; the last, nearest the character, has the tail. */
 .guide-bubbles { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-10); min-width: 0; padding-bottom: var(--space-16); }
 .guide-bubble {
@@ -570,17 +578,24 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   background: var(--surface);
   box-shadow: 4px 4px 0 var(--bubble-ink);
   color: var(--bubble-ink);
-  font-size: 22px;
+  font-size: clamp(16px, 2.2dvh, 20px);
   font-weight: 900;
   line-height: 1.3;
   transform-origin: bottom left;
   animation: guide-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both;
 }
 /* The tail, on the bubble nearest the character, points at them: an ink triangle, and a white one inside it. */
+/*
+ * Both share one box, which reaches from the tip, through the bubble's border, a
+ * little way into it. The ink is the whole triangle; the white, inset by just
+ * the border's width, covers the border where the tail joins, so the bubble and
+ * its tail read as one outline. The tail sits at the middle of a one-line
+ * bubble, or near the bottom of a taller one, where the edge runs straight.
+ */
 .guide-bubble:last-child::before,
-.guide-bubble:last-child::after { content: ""; position: absolute; bottom: 14px; clip-path: polygon(100% 0, 0 100%, 100% 70%); }
-.guide-bubble:last-child::before { left: -20px; width: 20px; height: 22px; background: var(--bubble-ink); }
-.guide-bubble:last-child::after { left: -13px; width: 16px; height: 15px; bottom: 18px; background: inherit; }
+.guide-bubble:last-child::after { content: ""; position: absolute; left: -25px; bottom: calc(min(50%, 30px) - 18px); width: 28px; height: 29.5px; }
+.guide-bubble:last-child::before { background: var(--bubble-ink); clip-path: polygon(25px 0, 0 29.5px, 25px 22.7px); }
+.guide-bubble:last-child::after { background: var(--surface); clip-path: polygon(8.5px 24.1px, 28px 1.1px, 28px 18.8px); }
 /* A passing nudge: yellow, like a thought said aloud. */
 .guide-aside { background: #fff3c4; }
 @keyframes guide-pop {
@@ -606,9 +621,9 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .menu .guide-bubble:last-child::before,
 .menu .guide-bubble:last-child::after { display: none; }
 .menu .guide-bubble:first-child::before,
-.menu .guide-bubble:first-child::after { content: ""; position: absolute; bottom: 14px; clip-path: polygon(100% 0, 0 100%, 100% 70%); }
-.menu .guide-bubble:first-child::before { left: -20px; width: 20px; height: 22px; background: var(--bubble-ink); }
-.menu .guide-bubble:first-child::after { left: -13px; width: 16px; height: 15px; bottom: 18px; background: inherit; }
+.menu .guide-bubble:first-child::after { content: ""; position: absolute; left: -25px; bottom: calc(min(50%, 30px) - 18px); width: 28px; height: 29.5px; }
+.menu .guide-bubble:first-child::before { background: var(--bubble-ink); clip-path: polygon(25px 0, 0 29.5px, 25px 22.7px); }
+.menu .guide-bubble:first-child::after { background: var(--surface); clip-path: polygon(8.5px 24.1px, 28px 1.1px, 28px 18.8px); }
 /* The buddy says it: no need for the line too. */
 .menu-wide .fact { display: none; }
 /* Held upright: the games two to a row. */
@@ -616,7 +631,15 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   .menu-wide .levels { grid-template-columns: 1fr 1fr; }
 }
 
-/* The legend, as the balance has it: a row of the pieces and what each is worth, at the top left of the board. */
-.legend { display: block; flex: none; align-self: flex-start; height: clamp(6.5rem, 22dvh, 11rem); width: auto; max-width: 100%; overflow: visible; }
-.legend-row { grid-column: 1 / -1; display: flex; }
+/* The legend: a row of the pieces and what each is worth, at the top of the controls column. */
+/* As wide as the controls column; its height follows from the picture's shape. */
+.legend { display: block; flex: none; align-self: stretch; width: 100%; height: auto; overflow: visible; }
 .board-table .table-scene, .board-sum .sum-scene { flex: 1; min-height: 0; }
+
+/* − and +: the whole app smaller or bigger. */
+.scale-buttons { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 2rem; background: var(--surface); box-shadow: 0 2px 6px rgb(0 0 0 / 0.12); }
+.scale-buttons button { width: 2.25rem; height: 2.25rem; border: 0; border-radius: 50%; background: var(--ground); font: inherit; font-size: 20px; font-weight: 900; color: var(--title); cursor: pointer; }
+.scale-buttons button:disabled { opacity: 0.35; cursor: default; }
+.scale-buttons span { min-width: 3.2ch; text-align: center; font-size: 13px; font-weight: 900; color: var(--ink); }
+.game-nav { align-items: center; }
+.menu-scale { position: absolute; top: max(2vh, env(safe-area-inset-top)); right: max(2vw, env(safe-area-inset-right)); z-index: 3; }

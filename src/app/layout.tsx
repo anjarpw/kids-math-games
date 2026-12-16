@@ -4,6 +4,7 @@ import "@fontsource/bangers";
 import "@fontsource-variable/nunito";
 import "./globals.css";
 import { THEME_SCRIPT } from "@/components/character-theme";
+import { SCALE_SCRIPT } from "@/components/screen-scale";
 import { ServiceWorker } from "@/components/service-worker";
 
 export const metadata: Metadata = {
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: SCALE_SCRIPT }} />
       </head>
       <body>
         {children}

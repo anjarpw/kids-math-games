@@ -270,10 +270,6 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
         <p className="sr-only" aria-live="polite">
           Make {target}
         </p>
-        {/* The legend, as in the balance: across the top, on the left. */}
-        <div className="legend-row">
-          <Legend items={items} places={range.places} />
-        </div>
         <NumberParts target={target} places={range.places} />
         <LiveWorld
           ref={trayRef}
@@ -308,6 +304,8 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
       <Guide lines={solved ? [] : [verdict?.message ?? "Make this number! Use + and −."]} />
 
       <div className="controls">
+        {/* The legend: what each piece is worth, here in the column with the answer. */}
+        <Legend items={items} places={range.places} />
         {/* As in the balance: each kind's picture, and − and + to take one away or add one. */}
         <div className="steppers" style={{ "--places": range.places.length } as CSSProperties}>
           {range.places.map((place) => (
