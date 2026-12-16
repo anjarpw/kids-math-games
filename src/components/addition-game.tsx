@@ -106,7 +106,7 @@ export function AdditionGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
       </header>
 
       <div className="board board-sum">
-        <AdditionScene items={items} sum={sum} typed={typed} together={together} />
+        <AdditionScene items={items} sum={sum} typed={typed} together={together} max={range.max} />
       </div>
 
       {/* What to do, said by the chosen character; the cheer for a right answer is the splash. */}

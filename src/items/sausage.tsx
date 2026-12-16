@@ -3,6 +3,7 @@ import { crateSet } from "./crate-set";
 
 export const sausage = crateSet(
   {
+    packed: true,
     id: "sausage",
     subject: "sausages",
     footnote: "*Not for the barbecue. Please do not grill the screen.",

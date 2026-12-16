@@ -6,9 +6,9 @@ import { Legend } from "./table-scene";
 import { useState, type CSSProperties } from "react";
 import { added, BALANCE_TITLE, checkBalance, randomPuzzle } from "@/game/balance";
 import { emptyTray, type Counts, type Verdict } from "@/game/stocking";
-import { findRange, type RangeId } from "@/game/ranges";
+import { findRange, mostOf, type RangeId } from "@/game/ranges";
 import { WEIGHABLE_SETS, type ItemSet } from "@/items";
-import type { Place } from "@/items/types";
+import { PLACES, type Place } from "@/items/types";
 import { ArtView } from "./art";
 import { BalanceScene } from "./balance-scene";
 import { SolvedSplash } from "./cheer-splash";
@@ -36,10 +36,35 @@ export function BalanceGame({ rangeId, items: chosen }: { rangeId: RangeId; item
   const solved = verdict?.solved ?? false;
   const adding = added(counts);
 
+  const places: readonly Place[] = range.places;
+  /** The next smaller place in the level, which a piece of `place` breaks into. */
+  const smaller = (place: Place): Place | undefined => places[places.indexOf(place) + 1];
+  // Room on each side of the scale for the most a number in the level needs, and for ten more where a bigger piece can break into them.
+  const room = Object.fromEntries(
+    PLACES.map((p) => {
+      const bigger = places[places.indexOf(p) - 1];
+      return [p, mostOf(range, p) + (places.includes(p) && bigger ? 10 : 0)];
+    }),
+  ) as Record<Place, number>;
+  /** The + stops at nine, or at fewer when the level never needs more. */
+  const most = (place: Place) => mostOf(range, place);
+
   function step(place: Place, by: number) {
     if (solved) return;
     setVerdict(null);
-    setCounts((c) => ({ ...c, [place]: Math.max(0, Math.min(9, c[place] + by)) }));
+    setCounts((c) => ({ ...c, [place]: Math.max(0, Math.min(Math.max(c[place], most(place)), c[place] + by)) }));
+  }
+
+  /** One piece of `place` broken into ten of the next smaller: the weight stays the same. */
+  const canBreak = (place: Place) => {
+    const into = smaller(place);
+    return !solved && !!into && counts[place] > 0 && counts[into] + 10 <= room[into];
+  };
+  function breakDown(place: Place) {
+    const into = smaller(place);
+    if (!into || !canBreak(place)) return;
+    setVerdict(null);
+    setCounts((c) => ({ ...c, [place]: c[place] - 1, [into]: c[into] + 10 }));
   }
 
   function submit() {
@@ -79,7 +104,7 @@ export function BalanceGame({ rangeId, items: chosen }: { rangeId: RangeId; item
       </header>
 
       <div className="board board-balance">
-        <BalanceScene items={items} puzzle={puzzle} adding={adding} places={range.places} />
+        <BalanceScene items={items} puzzle={puzzle} adding={adding} counts={counts} places={range.places} room={room} />
       </div>
 
       {/* What to do, said by the chosen character; the cheer for a right answer is the splash. */}
@@ -101,10 +126,16 @@ export function BalanceGame({ rangeId, items: chosen }: { rangeId: RangeId; item
                 <span className="stepper-count" aria-live="polite">
                   {counts[place]}
                 </span>
-                <button type="button" className="step" disabled={solved || counts[place] === 9} onClick={() => step(place, 1)} aria-label={`Add 1 ${items[place].name}`}>
+                <button type="button" className="step" disabled={solved || counts[place] >= most(place)} onClick={() => step(place, 1)} aria-label={`Add 1 ${items[place].name}`}>
                   +
                 </button>
               </span>
+              {/* A bundled piece breaks into the ten it is made of, so some of them can be taken away. */}
+              {smaller(place) && (
+                <button type="button" className="break" disabled={!canBreak(place)} onClick={() => breakDown(place)} aria-label={`Break 1 ${items[place].name} into 10 ${items[smaller(place)!].plural}`}>
+                  Break into 10
+                </button>
+              )}
             </div>
           ))}
         </div>

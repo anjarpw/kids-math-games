@@ -37,8 +37,13 @@ const DIGIT = 40;
 const PITCH = 30;
 /** The key is drawn bigger than the pieces in the trays, so its labels can be read. */
 
-/** How the pieces of a place stand in a grid: so many front to back in a column, so far apart. */
-const ACROSS: Record<Place, number> = { hundreds: 3, tens: 5, ones: 5 };
+/**
+ * How the pieces of a place stand in a grid: so many front to back in a
+ * column, so far apart. Deep columns make the scale reach down the screen,
+ * rather than across it, and two of them hold the 19 a tray can have once a
+ * bigger piece is broken into ten.
+ */
+const ACROSS: Record<Place, number> = { hundreds: 5, tens: 10, ones: 10 };
 const SPACE: Record<Place, number> = { hundreds: 14, tens: 10, ones: 8 };
 
 /** Where a point of the scale shows on screen, in drawing units. */
@@ -81,15 +86,15 @@ function grid(foot: Foot, place: Place, n: number) {
 type Spot = { key: string; place: Place; X: number; Z: number };
 
 /**
- * The room one number needs at most (nine of each place), and where the
+ * The room one number needs at most (`room` of each place), and where the
  * pieces of `value` go in it: the hundreds at the back, the tens and ones
  * side by side in front of them, each row in the middle. Corners are from
  * the room's back-left.
  */
-function zone(feet: Record<Place, Foot>, places: readonly Place[]) {
+function zone(feet: Record<Place, Foot>, places: readonly Place[], room: Record<Place, number>) {
   const back = places.filter((p) => p === "hundreds");
   const front = places.filter((p) => p !== "hundreds");
-  const full = (p: Place) => grid(feet[p], p, 9);
+  const full = (p: Place) => grid(feet[p], p, room[p]);
   const rowW = (row: Place[], size: (p: Place) => { w: number }) => {
     const shown = row.filter((p) => size(p).w > 0);
     return (
@@ -103,8 +108,9 @@ function zone(feet: Record<Place, Foot>, places: readonly Place[]) {
   const frontZ = back.length ? backD + ROW_GAP : 0;
   const depth = frontZ + frontD;
 
-  function lay(value: number, name: string): Spot[] {
-    const digits = split(value);
+  /** Where the pieces go: for a number, or for so many of each place, which may be more than nine. */
+  function lay(value: number | Record<Place, number>, name: string): Spot[] {
+    const digits = typeof value === "number" ? split(value) : value;
     const spots: Spot[] = [];
     for (const [row, z, d] of [
       [back, 0, backD],
@@ -272,12 +278,18 @@ export function BalanceScene({
   items,
   puzzle,
   adding,
+  counts,
   places,
+  room: most,
 }: {
   items: ItemSet;
   puzzle: Puzzle;
   adding: number;
+  /** What the player added, so many of each place: a broken-up piece can leave more than nine. */
+  counts: Record<Place, number>;
   places: readonly Place[];
+  /** The most of each place a tray has room for. */
+  room: Record<Place, number>;
 }) {
   const room = useMemo(() => {
     const feet = {
@@ -285,8 +297,8 @@ export function BalanceScene({
       tens: footing(items, "tens"),
       ones: footing(items, "ones"),
     };
-    return { feet, ...zone(feet, places) };
-  }, [items, places]);
+    return { feet, ...zone(feet, places, most) };
+  }, [items, places, most]);
 
   const depth = room.depth + 2 * PAD;
   const leftW = room.width + 2 * PAD;
@@ -421,7 +433,7 @@ export function BalanceScene({
           />
           <Pieces
             items={items}
-            spots={room.lay(adding, "added")}
+            spots={room.lay(counts, "added")}
             x={rightX + divide + PAD / 2}
             z={PAD}
             className="balance-piece-added"

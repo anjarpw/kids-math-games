@@ -3,6 +3,7 @@ import { crateSet } from "./crate-set";
 
 export const milk = crateSet(
   {
+    packed: true,
     id: "milk",
     subject: "milk",
     footnote: "*Cows were not bothered. Please do not shake the screen.",

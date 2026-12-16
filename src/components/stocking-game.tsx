@@ -14,7 +14,7 @@ import {
   type Names,
   type Verdict,
 } from "@/game/stocking";
-import { findRange, type RangeId } from "@/game/ranges";
+import { findRange, mostOf, type RangeId } from "@/game/ranges";
 import type { ItemSet } from "@/items";
 import { PLACES, type Place } from "@/items/types";
 import { ArtView } from "./art";
@@ -49,6 +49,8 @@ const MIN_COLUMN = 110;
 /** The stocking game in one number range. It picks a number at random, so it only runs in the browser. */
 export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; items?: ItemSet }) {
   const range = findRange(rangeId)!;
+  // The most of each kind a number in the level needs: the tray is drawn to fit that many.
+  const most = Object.fromEntries(PLACES.map((p) => [p, mostOf(range, p)])) as Record<Place, number>;
   const session = useSession(chosen);
   const { items } = session;
   const names = useMemo(
@@ -251,11 +253,13 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
   }
 
   const digits = split(target);
+  // The room each kind needs for the most of it the level ever asks for: a level of small numbers is drawn bigger.
+  const room = (p: Place) => (most[p] >= 9 ? items[p].area : items[p].extent(most[p]));
   // Each kind's column is as wide as its pieces, at one scale for all, and the three stand together in the middle.
-  const scale = fit && Math.min(fit.height / Math.max(...range.places.map((p) => items[p].area.height)), fit.width / range.places.reduce((sum, p) => sum + items[p].area.width, 0));
+  const scale = fit && Math.min(fit.height / Math.max(...range.places.map((p) => room(p).height)), fit.width / range.places.reduce((sum, p) => sum + room(p).width, 0));
   const columns = scale
     ? `minmax(0, 1fr) ${range.places.map((p) => `${Math.round(Math.max(MIN_COLUMN, spread(items[p], tray[p]) * scale))}px`).join(" ")} minmax(0, 1fr)`
-    : `0 ${range.places.map((p) => `minmax(0, ${items[p].area.width}fr)`).join(" ")} 0`;
+    : `0 ${range.places.map((p) => `minmax(0, ${room(p).width}fr)`).join(" ")} 0`;
 
   return (
     <main className="game play">
@@ -286,6 +290,7 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
                       hidden={hiddenIn(place)}
                       // Toward the middle: the first kind keeps right, the last keeps left.
                       align={i === 0 ? "xMax" : i === range.places.length - 1 ? "xMin" : "xMid"}
+                      most={most[place]}
                     />
                   </button>
                 )}

@@ -23,19 +23,22 @@ export function spread(item: ArtConfig, count: number) {
   return Math.max(...xs) + item.size.width - Math.min(...xs);
 }
 
-export function TrayArea({ item, count, hidden = [], align = "xMid" }: { item: ArtConfig; count: number; hidden?: number[]; align?: "xMin" | "xMid" | "xMax" }) {
+export function TrayArea({ item, count, hidden = [], align = "xMid", most = 9 }: { item: ArtConfig; count: number; hidden?: number[]; align?: "xMin" | "xMid" | "xMax"; most?: number }) {
   const { componentRef: Piece, positionFn, size, area } = item;
   const [enlarged, setEnlarged] = useState<number | null>(null);
 
   const spots = Array.from({ length: count }, (_, n) => ({ n, ...positionFn(n) }));
-  // Only as wide as the pieces, so the kinds stand close together; as tall as the area, so they all share one scale.
+  // Only as wide as the pieces, so the kinds stand close together; as tall as the room for the most the level
+  // needs (`most`), so they all share one scale, and a level that never needs many is drawn bigger.
+  const room = most >= 9 ? { y: 0, height: area.height } : item.extent(most);
   const left = Math.min(...spots.map((s) => s.x));
-  const top = Math.min(0, ...spots.map((s) => s.y));
+  const top = Math.min(room.y, ...spots.map((s) => s.y));
   const right = Math.max(...spots.map((s) => s.x + size.width));
-  const bottom = Math.max(area.height, ...spots.map((s) => s.y + size.height));
+  const bottom = Math.max(room.y + room.height, ...spots.map((s) => s.y + size.height));
   const shown = enlarged !== null && enlarged < count ? spots[enlarged] : null;
-  // Higher pieces are farther back, so they are drawn first.
-  const ordered = [...spots].sort((a, b) => a.y - b.y || a.x - b.x);
+  // Pieces farther back are drawn first; in a pile, the lower first, so the one on top covers it.
+  const ground = (s: { y: number; lift?: number }) => s.y + (s.lift ?? 0);
+  const ordered = [...spots].sort((a, b) => ground(a) - ground(b) || (a.lift ?? 0) - (b.lift ?? 0) || a.x - b.x);
 
   function grow(n: number, e: PointerEvent<SVGGElement>) {
     if (!item.zoom || e.pointerType !== "mouse" || e.buttons !== 0) return;

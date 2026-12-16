@@ -3,6 +3,9 @@ import { crateSet } from "./crate-set";
 
 export const candy = crateSet(
   {
+    packed: true,
+    // A candy is far smaller than the room a sachet gives it.
+    onesGap: -9,
     id: "candy",
     subject: "candies",
     footnote: "*These candies are for counting only. Please do not lick the screen.",

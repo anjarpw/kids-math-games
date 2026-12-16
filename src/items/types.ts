@@ -4,7 +4,8 @@ import type { ComponentType } from "react";
 export const PLACES = ["ones", "tens", "hundreds"] as const;
 export type Place = (typeof PLACES)[number];
 
-export type Position = { x: number; y: number };
+/** Where a piece is drawn; `lift` is how high it stands on the ones under it, in a pile. */
+export type Position = { x: number; y: number; lift?: number };
 export type Size = { width: number; height: number };
 
 /** Where one smaller piece sits inside a bigger piece's art. */
@@ -69,6 +70,8 @@ export type ArtConfig = {
   positionFn: (n: number) => Position;
   /** The size of one piece's art. */
   size: Size;
+  /** The box `count` pieces laid by positionFn take: fewer than nine need less room, so a level that never has more can be drawn bigger. */
+  extent: (count: number) => { x: number; y: number; width: number; height: number };
   /**
    * The size of this place's area on the tray, in the same units as the art.
    * Make it fit nine pieces; more than that shrinks the drawing to fit. The

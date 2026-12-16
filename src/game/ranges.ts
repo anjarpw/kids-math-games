@@ -15,3 +15,16 @@ export const findRange = (id: string): Range | undefined => RANGES.find((r) => r
 
 /** The biggest place a range needs: its pieces stand for the range on menus. */
 export const biggestPlace = (range: Range): Place => range.places[0];
+
+const DIGIT: Record<Place, (n: number) => number> = {
+  ones: (n) => n % 10,
+  tens: (n) => Math.floor(n / 10) % 10,
+  hundreds: (n) => Math.floor(n / 100) % 10,
+};
+
+/** The most pieces of a place any number in the range needs: 2 tens up to 20, 9 ones. A level that never needs many can draw them bigger. */
+export function mostOf(range: { min: number; max: number }, place: Place) {
+  let most = 0;
+  for (let n = range.min; n <= range.max && most < 9; n++) most = Math.max(most, DIGIT[place](n));
+  return most;
+}

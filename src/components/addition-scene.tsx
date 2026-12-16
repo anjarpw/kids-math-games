@@ -6,7 +6,7 @@ import type { ItemSet } from "@/items";
 import { carries, type Sum } from "@/game/addition";
 import { split } from "@/game/stocking";
 import type { PiecePosition, Place } from "@/items/types";
-import { lay } from "./table-scene";
+import { lay, levelBox } from "./table-scene";
 import { HoverParts, partOf } from "./breakdown";
 
 /* Drawing units, as for the counting table. */
@@ -16,6 +16,9 @@ const FONT = 120;
 const ROW_GAP = 28;
 const MIN_ROW = FONT * 1.4;
 const LINE_GAP = 30;
+/** A basket's height that a level of small piles is drawn up to, and the most its pieces grow. */
+const ROW_HEIGHT = 480;
+const MAX_ZOOM = 3;
 /** Screen units per model unit across the screen. */
 const K = Math.SQRT2 * COS;
 
@@ -48,22 +51,28 @@ const inside = (parent: Spot, p: PiecePosition): Spot => ({
  * it out, except that ten pieces that make a bigger one sit where they would
  * be inside it.
  */
-function plan(items: ItemSet, sum: Sum) {
+function plan(items: ItemSet, sum: Sum, max: number) {
   const total = sum.a + sum.b;
   const layA = lay(items, sum.a, BASKET);
   const layB = lay(items, sum.b, BASKET);
   const layT = lay(items, total, BASKET);
 
-  const rowA = Math.max(layA.height, MIN_ROW);
-  let rowB = Math.max(layB.height, MIN_ROW);
+  // Each basket as big as the level's biggest pile, so every sum in a level is drawn at one scale; a level of
+  // small piles has its pieces drawn bigger (by `zoom`), up to a basket's width or a row's usual height.
+  const level = levelBox(items, max, BASKET);
+  const zoom = Math.max(1, Math.min(MAX_ZOOM, BASKET / level.width, ROW_HEIGHT / level.height));
+  const rowA = Math.max(level.height * zoom, MIN_ROW);
+  let rowB = rowA;
   // Together, the pile may need more room than the two baskets apart.
-  rowB = Math.max(rowB, layT.height - rowA - ROW_GAP);
+  rowB = Math.max(rowB, layT.height * zoom - rowA - ROW_GAP);
+  // The baskets are only as wide as the level's widest pile: the pieces move left by what is spare.
+  const spare = (BASKET - level.width) / 2;
   const area = rowA + ROW_GAP + rowB;
   const topB = rowA + ROW_GAP;
 
   const spotIn = (laid: ReturnType<typeof lay>, top: number, height: number) => {
-    const shift = (height - laid.height) / 2;
-    const map = new Map(laid.laid.map((l) => [l.key, { x: NUMBERS + l.x, y: top + shift + l.y, scale: 1, lift: 0 }]));
+    const shift = (height - laid.height * zoom) / 2;
+    const map = new Map(laid.laid.map((l) => [l.key, { x: NUMBERS + (l.x - spare) * zoom, y: top + shift + l.y * zoom, scale: zoom, lift: 0 }]));
     return (key: string) => map.get(key)!;
   };
   const atA = spotIn(layA, 0, rowA);
@@ -127,7 +136,7 @@ function plan(items: ItemSet, sum: Sum) {
       return { key: s.key, x: s.together.x + w / 2, y: s.together.y + height * s.together.scale - 0.29 * w, radius: Math.round((0.7 * w) / K) };
     });
 
-  return { shown, glows, rowA, rowB, topB, area, onesStep, tensStep, steps };
+  return { shown, glows, rowA, rowB, topB, area, onesStep, tensStep, steps, width: NUMBERS + level.width * zoom };
 }
 
 /** Is a piece showing, at this step of the groups of ten changing back and forth? */
@@ -163,8 +172,8 @@ const bounce = (tick: number, steps: number) => {
  * pieces of both baskets come into one; where ten of them make a bigger
  * piece, they change into it and back, every second, to show the carry.
  */
-export function AdditionScene({ items, sum, typed, together }: { items: ItemSet; sum: Sum; typed: string; together: boolean }) {
-  const p = useMemo(() => plan(items, sum), [items, sum]);
+export function AdditionScene({ items, sum, typed, together, max }: { items: ItemSet; sum: Sum; typed: string; together: boolean; max: number }) {
+  const p = useMemo(() => plan(items, sum, max), [items, sum, max]);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -190,7 +199,7 @@ export function AdditionScene({ items, sum, typed, together }: { items: ItemSet;
   return (
     <LiveSvg
       className="sum-scene"
-      viewBox={`0 0 ${NUMBERS + BASKET} ${height}`}
+      viewBox={`0 0 ${p.width} ${height}`}
       preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label={`${sum.a} plus ${sum.b}${together ? ", the two piles put together" : ""}. Your answer: ${typed || "none yet"}.`}

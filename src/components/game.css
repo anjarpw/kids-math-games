@@ -643,3 +643,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .scale-buttons span { min-width: 3.2ch; text-align: center; font-size: 13px; font-weight: 900; color: var(--ink); }
 .game-nav { align-items: center; }
 .menu-scale { position: absolute; top: max(2vh, env(safe-area-inset-top)); right: max(2vw, env(safe-area-inset-right)); z-index: 3; }
+
+/* Under a bigger piece's stepper: break one into the ten smaller pieces it is made of. */
+.game .break { min-height: 2rem; padding: 0 var(--space-6); border-radius: var(--radius-cell); background: var(--ground); color: var(--title); font-size: clamp(12px, 1.7dvh, 15px); font-weight: 900; line-height: 1.1; }
+.game .break:disabled { opacity: 0.4; }

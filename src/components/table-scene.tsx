@@ -12,7 +12,7 @@ const MARGIN = 28;
 /** Back to front: the tall boxes stand at the back, the small chunks lie at the front. */
 const BACK_TO_FRONT: readonly Place[] = ["hundreds", "tens", "ones"];
 
-export type Laid = { key: string; place: Place; x: number; y: number };
+export type Laid = { key: string; place: Place; x: number; y: number; lift: number };
 
 /* The key down the left: one of each piece, drawn at the same scale as the pile, with what it is worth. */
 const KEY_PAD = 20;
@@ -108,7 +108,7 @@ export function lay(items: ItemSet, target: number, width = TABLE_WIDTH) {
     const top = Math.min(...spots.map((s) => s.y));
     return {
       place,
-      spots: spots.map((s) => ({ x: s.x - left, y: s.y - top })),
+      spots: spots.map((s) => ({ x: s.x - left, y: s.y - top, lift: s.lift ?? 0 })),
       width: Math.max(...spots.map((s) => s.x + size.width)) - left,
       height: Math.max(...spots.map((s) => s.y + size.height)) - top,
     };
@@ -133,15 +133,42 @@ export function lay(items: ItemSet, target: number, width = TABLE_WIDTH) {
     for (const b of row) {
       // Standing on the same line at the front of the row.
       const y = top + rowHeight - b.height;
-      b.spots.forEach((s, n) => laid.push({ key: `${b.place}-${n}`, place: b.place, x: x + s.x, y: y + s.y }));
+      b.spots.forEach((s, n) => laid.push({ key: `${b.place}-${n}`, place: b.place, x: x + s.x, y: y + s.y, lift: s.lift }));
       x += b.width + GAP * 2;
     }
     top += rowHeight + GAP;
   }
 
-  // Pieces further back are drawn first, so the ones in front cover them.
-  laid.sort((a, b) => a.y + items[a.place].size.height - (b.y + items[b.place].size.height) || a.x - b.x);
+  // Pieces further back are drawn first, so the ones in front cover them; in a pile, the lower first.
+  const foot = (l: Laid) => l.y + l.lift + items[l.place].size.height;
+  laid.sort((a, b) => foot(a) - foot(b) || a.lift - b.lift || a.x - b.x);
   return { laid, height: top - GAP + MARGIN };
+}
+
+/** Room on either side of the pile, so a piece at the edge is not cut. */
+const SIDE_ROOM = 24;
+const levelBoxes = new Map<string, { width: number; height: number }>();
+
+/**
+ * The room the biggest pile of the level needs, from any number up to `max`:
+ * as wide as the widest, as tall as the tallest. A level is drawn at one scale
+ * for all its numbers, and a level of small numbers is drawn bigger.
+ */
+export function levelBox(items: ItemSet, max: number, width = TABLE_WIDTH) {
+  const key = `${items.id}/${max}/${width}`;
+  let box = levelBoxes.get(key);
+  if (!box) {
+    box = { width: 0, height: 0 };
+    for (let n = 1; n <= max; n++) {
+      const { laid, height } = lay(items, n, width);
+      const left = Math.min(...laid.map((l) => l.x));
+      const right = Math.max(...laid.map((l) => l.x + items[l.place].size.width));
+      box.width = Math.max(box.width, right - left + 2 * SIDE_ROOM);
+      box.height = Math.max(box.height, height);
+    }
+    levelBoxes.set(key, box);
+  }
+  return box;
 }
 
 /**
@@ -150,14 +177,16 @@ export function lay(items: ItemSet, target: number, width = TABLE_WIDTH) {
  * count is for the player to find. The legend above it (see Legend) shows
  * what each kind of piece is worth.
  */
-export function TableScene({ items, target, places }: { items: ItemSet; target: number; places: readonly Place[] }) {
+export function TableScene({ items, target, places, max }: { items: ItemSet; target: number; places: readonly Place[]; max: number }) {
   const { laid, height } = useMemo(() => lay(items, target), [items, target]);
+  const level = useMemo(() => levelBox(items, max), [items, max]);
   const keyText = places.map((p) => `one ${keyLabel(items, p)}`).join(", ");
 
   return (
     <LiveSvg
       className="table-scene"
-      viewBox={`0 0 ${TABLE_WIDTH} ${height}`}
+      // As big as the level's biggest pile, this one in the middle of it.
+      viewBox={`${(TABLE_WIDTH - level.width) / 2} ${(height - level.height) / 2} ${level.width} ${level.height}`}
       preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label={`The ${items.subject}, lying on a table. Count them. Key: ${keyText}.`}
@@ -180,9 +209,16 @@ export function TableScene({ items, target, places }: { items: ItemSet; target: 
  */
 /** Extra room in the legend's panel above its pieces, in the picture's units: about 20px on a tablet. */
 const LEGEND_TOP = 31;
+/** The legend is at least this many times as wide as it is tall. */
+const LEGEND_SHAPE = 1.8;
 
 export function Legend({ items, places }: { items: ItemSet; places: readonly Place[] }) {
-  const key = useMemo(() => layKeyRow(items, places), [items, places]);
+  const laid = useMemo(() => layKeyRow(items, places), [items, places]);
+  // With few kinds, the row is widened, its pieces in the middle, so the legend keeps a low shape and stays short.
+  const tall = laid.height - 2 * MARGIN + LEGEND_TOP;
+  const wide = Math.max(laid.width - KEY_PAD, tall * LEGEND_SHAPE);
+  const shift = (wide - (laid.width - KEY_PAD)) / 2;
+  const key = { ...laid, width: wide + KEY_PAD, entries: laid.entries.map((e) => ({ ...e, x: e.x + shift, labelX: (e.labelX ?? 0) + shift })) };
   return (
     <LiveSvg
       className="legend"

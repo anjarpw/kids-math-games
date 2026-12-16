@@ -19,7 +19,7 @@ function egg() {
 }
 
 /* The carton: grey paper pulp, a cup for each egg, and no lid. */
-const PULP = paint("#d3c8b4", { rough: 1 });
+const PULP = paint("#6b5e47", { rough: 1 });
 const CARTON_RIM = 6;
 const U = 5 * EGG_CELL;
 const V = 2 * EGG_CELL;

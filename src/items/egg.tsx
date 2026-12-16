@@ -3,6 +3,7 @@ import { crateSet } from "./crate-set";
 
 export const egg = crateSet(
   {
+    packed: true,
     id: "egg",
     subject: "eggs",
     footnote: "*No eggs were harmed. Please do not crack the screen.",

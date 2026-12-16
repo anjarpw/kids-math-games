@@ -1,5 +1,5 @@
 import { CylinderGeometry, Mesh } from "three";
-import { block, group, paint, printed } from "./core";
+import { block, group, paint, printed, wrapper } from "./core";
 import { crateModels, type CrateKit3D, type Slot } from "./crate";
 
 /*
@@ -79,8 +79,62 @@ function roll() {
   return group(block(0, U, 0, V, 0, MAT, [edge, edge, matTop, edge, edge, edge]), ...slots.map((s, n) => lyingSlice(s.u, s.v, (n * 47) % 360)));
 }
 
-/* The bento box round ten rolls: black lacquer outside, red inside. */
+/** The bento box's lid, from above: red lacquer, a gold rim, "100x" and a fish. Drawn w (along u) by h (along v). */
+function drawLid(w: number, h: number) {
+  return (ctx: CanvasRenderingContext2D) => {
+    ctx.fillStyle = "#b8262b";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#e3b341";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(5, 5, w - 10, h - 10);
+    // "100x" across the top half.
+    ctx.fillStyle = "#fff6e0";
+    ctx.font = `900 ${Math.round(w * 0.3)}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("100x", w / 2, h * 0.3);
+    // A fish below: a body, a tail, an eye and a fin.
+    const cx = w / 2;
+    const cy = h * 0.68;
+    const L = w * 0.3;
+    ctx.fillStyle = "#ff8757";
+    ctx.beginPath();
+    ctx.ellipse(cx - L * 0.15, cy, L, L * 0.48, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx + L * 0.7, cy);
+    ctx.lineTo(cx + L * 1.35, cy - L * 0.5);
+    ctx.lineTo(cx + L * 1.35, cy + L * 0.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#ffb48f";
+    ctx.beginPath();
+    ctx.moveTo(cx - L * 0.2, cy - L * 0.4);
+    ctx.lineTo(cx + L * 0.25, cy - L * 0.75);
+    ctx.lineTo(cx + L * 0.3, cy - L * 0.3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#fff6e0";
+    ctx.lineWidth = 1.6;
+    for (const dx of [0.05, 0.3]) {
+      ctx.beginPath();
+      ctx.arc(cx + L * dx - L * 0.6, cy, L * 0.32, -0.9, 0.9);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#fff6e0";
+    ctx.beginPath();
+    ctx.arc(cx - L * 0.8, cy - L * 0.1, L * 0.11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#1d1d22";
+    ctx.beginPath();
+    ctx.arc(cx - L * 0.8, cy - L * 0.1, L * 0.055, 0, Math.PI * 2);
+    ctx.fill();
+  };
+}
+
+/* The bento box round ten rolls: black lacquer outside, red inside, and a lid that comes off to show them. */
 const WALL = 4;
+const LID = 3;
 function bento(u: number, v: number, z: number) {
   const black = paint("#1d1d22", { rough: 0.35 });
   const red = paint("#b8262b", { rough: 0.4 });
@@ -94,6 +148,8 @@ function bento(u: number, v: number, z: number) {
     // A thin gold line round the rim.
     block(-WALL, u + WALL, v + WALL, v + WALL + 0.3, top - 3, top - 2, paint("#d9a93a", { metal: 0.6, rough: 0.3 })),
     block(u + WALL, u + WALL + 0.3, -WALL, v + WALL, top - 3, top - 2, paint("#d9a93a", { metal: 0.6, rough: 0.3 })),
+    // The lid: black at its edges, its top printed.
+    wrapper(block(-WALL, u + WALL, -WALL, v + WALL, top, top + LID, [black, black, printed(u + 2 * WALL, v + 2 * WALL, drawLid(u + 2 * WALL, v + 2 * WALL), "#b8262b"), black, black, black])),
   );
 }
 

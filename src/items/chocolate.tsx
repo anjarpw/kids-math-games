@@ -48,9 +48,10 @@ const BARS_IN_BOX: PiecePosition[] = Array.from({ length: 10 }, (_, i) => ({
   lift: i * LAYER * BAR_SCALE,
 }));
 
-const CHUNKS = floorGrid(5, { size: CHUNK_SIZE, offset: CHUNK, foot: { u: CELL, v: CELL }, height: CHUNK_HEIGHT }, 10);
+// Chunks close together, nearly touching; bars piled three high.
+const CHUNKS = floorGrid(5, { size: CHUNK_SIZE, offset: CHUNK, foot: { u: CELL, v: CELL }, height: CHUNK_HEIGHT }, 1);
 const BAR_FOOT = { u: 5 * CELL * BAR_SCALE, v: 2 * CELL * BAR_SCALE };
-const BARS = floorGrid(5, { size: BAR_SIZE, offset: { x: BAR.x * BAR_SCALE, y: BAR.y * BAR_SCALE }, foot: BAR_FOOT, height: BAR_HEIGHT * BAR_SCALE }, 8);
+const BARS = floorGrid(3, { size: BAR_SIZE, offset: { x: BAR.x * BAR_SCALE, y: BAR.y * BAR_SCALE }, foot: BAR_FOOT, height: BAR_HEIGHT * BAR_SCALE }, 8, { count: 3, lift: BAR_HEIGHT * BAR_SCALE });
 // Wider gaps for boxes, so tall stacks stand clear of each other.
 const BOXES = floorGrid(3, { size: BOX_SIZE, offset: { x: BOX.x * BAR_SCALE, y: BOX.y * BAR_SCALE }, foot: BAR_FOOT, height: (9 * LAYER + BAR_HEIGHT) * BAR_SCALE }, 36);
 
@@ -67,6 +68,7 @@ export const chocolate: ItemSet = {
     positionFn: CHUNKS.position,
     size: CHUNK_SIZE,
     area: CHUNKS.area,
+    extent: CHUNKS.extent,
   },
   tens: {
     componentRef: Bar,
@@ -77,6 +79,7 @@ export const chocolate: ItemSet = {
     positionFn: BARS.position,
     size: BAR_SIZE,
     area: BARS.area,
+    extent: BARS.extent,
     zoom: true,
     piecePositions: CHUNKS_IN_BAR,
     animateToPieces: assemble(CHUNKS_IN_BAR),
@@ -90,6 +93,7 @@ export const chocolate: ItemSet = {
     positionFn: BOXES.position,
     size: BOX_SIZE,
     area: BOXES.area,
+    extent: BOXES.extent,
     zoom: true,
     piecePositions: BARS_IN_BOX,
     animateToPieces: assemble(BARS_IN_BOX),

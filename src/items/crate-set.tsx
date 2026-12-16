@@ -1,7 +1,7 @@
 import { assemble } from "./assemble";
 import type { CrateKit3D } from "./3d/crate";
 import { PieceImage } from "./3d/piece-image";
-import { modelRect } from "./3d/registry";
+import { modelBox, modelRect } from "./3d/registry";
 import { COS, SIN, floorGrid, pos } from "./iso";
 import type { ItemSet, PiecePosition, Place } from "./types";
 
@@ -16,7 +16,19 @@ export type CrateMeta = {
   subject: string;
   footnote?: string;
   names: Record<Place, { name: string; plural: string; description: string }>;
+  /**
+   * Packed close: the loose things nearly touching, as if about to merge, and
+   * the trays piled three high. Left out, they stand apart in rows, as for
+   * sushi and money.
+   */
+  packed?: boolean;
+  /** Packed, the gap between loose things, if not the usual: below 0 when a thing is much smaller than its cell. */
+  onesGap?: number;
 };
+
+/** Between loose things, and how many trays go in a pile: packed close, or spread out. */
+const PACKED = { onesGap: 1, pile: 3, across: 3 };
+const SPREAD = { onesGap: 10, pile: 1, across: 5 };
 
 const S = 0.7; // trays and stacks are drawn smaller than the things
 /** In the order the animation hands the pieces over: top-left first. */
@@ -59,8 +71,11 @@ export function crateSet(meta: CrateMeta, kit: CrateKit3D): ItemSet {
   const trayBox = { width: T.width * S, height: T.height * S };
   const stackBox = { width: K.width * S, height: K.height * S };
   const cell = thing.cell;
-  const ONES = floorGrid(5, { size: onesBox, offset: { x: R.x, y: R.y + cell / 2 }, foot: { u: cell, v: cell }, height: -R.y }, 10);
-  const TRAYS = floorGrid(5, { size: trayBox, offset: { x: T.x * S, y: T.y * S }, foot: { u: U * S, v: V * S }, height: stack.trayHeight * S }, 8);
+  const pack = meta.packed ? { ...PACKED, onesGap: meta.onesGap ?? PACKED.onesGap } : SPREAD;
+  // A tray in a pile stands on the tops of the things in the one under it.
+  const trayTall = modelBox(id("tens")).max.y * S;
+  const ONES = floorGrid(5, { size: onesBox, offset: { x: R.x, y: R.y + cell / 2 }, foot: { u: cell, v: cell }, height: -R.y }, pack.onesGap);
+  const TRAYS = floorGrid(pack.across, { size: trayBox, offset: { x: T.x * S, y: T.y * S }, foot: { u: U * S, v: V * S }, height: stack.trayHeight * S }, 8, { count: pack.pile, lift: trayTall });
   const STACKS = floorGrid(3, { size: stackBox, offset: { x: K.x * S, y: K.y * S }, foot: { u: U * S, v: colV * S }, height: -K.y * S }, 36);
 
   return {
@@ -74,6 +89,7 @@ export function crateSet(meta: CrateMeta, kit: CrateKit3D): ItemSet {
       positionFn: ONES.position,
       size: onesBox,
       area: ONES.area,
+      extent: ONES.extent,
     },
     tens: {
       componentRef: Tens,
@@ -82,6 +98,7 @@ export function crateSet(meta: CrateMeta, kit: CrateKit3D): ItemSet {
       positionFn: TRAYS.position,
       size: trayBox,
       area: TRAYS.area,
+      extent: TRAYS.extent,
       zoom: true,
       piecePositions: THINGS_IN_TRAY,
       animateToPieces: assemble(THINGS_IN_TRAY),
@@ -93,6 +110,7 @@ export function crateSet(meta: CrateMeta, kit: CrateKit3D): ItemSet {
       positionFn: STACKS.position,
       size: stackBox,
       area: STACKS.area,
+      extent: STACKS.extent,
       zoom: true,
       piecePositions: TRAYS_IN_STACK,
       animateToPieces: assemble(TRAYS_IN_STACK),
