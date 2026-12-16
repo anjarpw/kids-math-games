@@ -551,8 +551,8 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 /* Kinara and Queen: a rainbow behind them, the cloud in front; the picture unframed, fading at its edges. */
 .portrait-sky { padding-top: 6%; }
 .portrait-rainbow { position: absolute; top: 0; left: -22%; width: 144%; }
-.portrait-sky .portrait-photo { position: relative; -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 100%); }
-.portrait-cloud-front { position: absolute; left: -28%; bottom: -4%; width: 156%; pointer-events: none; }
+.portrait-sky .portrait-photo { position: relative; -webkit-mask-image: radial-gradient(ellipse 62% 66% at 50% 44%, #000 78%, transparent 100%); mask-image: radial-gradient(ellipse 62% 66% at 50% 44%, #000 78%, transparent 100%); }
+.portrait-cloud-front { position: absolute; left: -36%; bottom: -16%; width: 172%; pointer-events: none; }
 
 
 /* The guide: the chosen character at the bottom left, saying what to do in comic speech bubbles. */
