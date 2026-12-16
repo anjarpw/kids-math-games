@@ -1,5 +1,5 @@
-import { useMemo, type CSSProperties } from "react";
-import { CameraPad, useCamera, viewOf } from "./camera";
+import { useMemo, useRef, type CSSProperties } from "react";
+import { CameraPad, framedView, useCamera, useClearArea, useGlidingView, viewOf } from "./camera";
 import { Euler, Vector3 } from "three";
 import { LiveSvg, PieceImage } from "@/items/3d/piece-image";
 import { COS, SIN } from "@/items/3d/core";
@@ -93,6 +93,8 @@ function arrangedRoom(items: ItemSet, most: Record<Place, number>) {
 
 /** How near the camera on the scale starts: zoomed in. */
 const START_ZOOM = 1.5;
+/** As near as the camera's + goes (see camera.tsx). */
+const CAMERA_MAX_ZOOM = 3;
 
 /** How heavy one side is against the other: from -1 (the right is much heavier) to 1, and 0 when they match. */
 function lean(left: number, right: number) {
@@ -284,6 +286,11 @@ export function BalanceScene({
   const sy1 = Math.max(...corners.map((c) => c.y)) + MARGIN;
   const camera = useCamera(START_ZOOM);
   const full = { x: sx0, y: sy0, width: sx1 - sx0, height: sy1 - sy0 };
+  // The scene fills the screen, behind the title and the controls: the scale is framed in the part nothing stands over.
+  const viewRef = useRef<HTMLDivElement>(null);
+  const area = useClearArea(viewRef, false);
+  // The camera moves smoothly to where the buttons, the wheel or a drag send it.
+  const viewBox = useGlidingView(area ? framedView(full, area, camera.camera, full, CAMERA_MAX_ZOOM) : viewOf(full, camera.camera));
 
   const weight = lean(puzzle.left, puzzle.right + adding);
   // The heavier side goes down; on screen, lower by dy is lower by dy in 3D.
@@ -297,10 +304,10 @@ export function BalanceScene({
 
   return (
     // Zoomed in on the scale; drag or the arrows to move about it, the wheel or − and + to zoom.
-    <div className="balance-view" {...camera.dragHandlers(full)}>
+    <div ref={viewRef} className="balance-view" {...camera.dragHandlers(full)}>
       <LiveSvg
         className="balance-scene"
-        viewBox={viewOf(full, camera.camera)}
+        viewBox={viewBox}
         preserveAspectRatio="xMidYMid meet"
         role="img"
         aria-label={`A scale. The left tray holds ${puzzle.left}. The right tray holds ${puzzle.right}, and ${adding} you added. ${reading ? `The needle leans to the ${reading}: that side is heavier.` : "The needle points straight up: they weigh the same."}`}

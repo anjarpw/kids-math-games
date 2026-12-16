@@ -142,7 +142,10 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .balance-view { position: relative; z-index: 0; isolation: isolate; flex: 1; min-width: 0; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; }
 .balance-view:active { cursor: grabbing; }
 .balance-scene { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
-.balance-camera { position: absolute; z-index: 1; top: var(--space-6); right: var(--space-6); }
+/* The scale fills the whole screen, behind the title, the controls and the guide; its camera's buttons at the left, halfway down. */
+.board-balance { position: fixed; inset: 0; z-index: 0; padding: 0 !important; overflow: hidden; }
+.game:has(.board-balance) > header, .game:has(.board-balance) > .controls { position: relative; z-index: 1; }
+.balance-camera { position: fixed; z-index: 3; left: max(2vw, env(safe-area-inset-left)); top: 50%; translate: 0 -50%; }
 /* A tray rises and falls on screen and in 3D (--lift) together, as the needle (--spin) leans. */
 .balance-box { transition: transform 0.9s cubic-bezier(0.3, 1.3, 0.5, 1), --lift 0.9s cubic-bezier(0.3, 1.3, 0.5, 1); }
 .balance-piece { transition: transform 0.3s ease-out; }
@@ -377,9 +380,10 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .game.tour .board-tour { position: fixed; inset: 0; z-index: 0; padding: 0; overflow: hidden; }
 .game.tour > header, .game.tour > .controls { position: relative; z-index: 1; }
 /*
- * Over the board, see-through shades of the page's colour where things stand
- * on it: along the top (the title), along the bottom, and in the bottom-right
- * corner (the controls), fading out towards the middle. A tap goes through.
+ * Fog over the board, in the page's colour, where things stand on it: along
+ * the top (the title), the right (the controls) and the bottom. Across each
+ * band, from its inner end to the screen's edge: clear, 60% a tenth of the
+ * way out, then thickening to solid at the edge. A tap goes through.
  */
 .game.tour .board-tour::after {
   content: "";
@@ -387,11 +391,11 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  --shade: color-mix(in srgb, var(--ground) 55%, transparent);
+  --fog: color-mix(in srgb, var(--ground) 60%, transparent);
   background:
-    linear-gradient(to bottom, var(--shade), transparent 12%),
-    linear-gradient(to top, var(--shade), transparent 14%),
-    radial-gradient(ellipse 35% 60% at 100% 100%, var(--shade), transparent);
+    linear-gradient(to bottom, var(--ground), var(--fog) 13.5%, transparent 15%),
+    linear-gradient(to top, var(--ground), var(--fog) 15.3%, transparent 17%),
+    linear-gradient(to left, var(--ground), var(--fog) 31.5%, transparent 35%);
 }
 .tour-token { transition: transform 0.22s ease-out, --turn 0.25s ease-out; }
 .tour-pick { display: flex; gap: var(--space-6); }
@@ -633,11 +637,10 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 
 /* The legend: a row of the pieces and what each is worth, at the top of the controls column. */
 /* As wide as the controls column; its height follows from its contents, which are sized from its width (see Legend). */
-.legend { display: block; flex: none; align-self: stretch; width: 100%; container-type: inline-size; }
-.legend-panel { display: grid; grid-auto-flow: column; justify-content: space-evenly; align-items: end; background: var(--surface); }
-.legend-cell { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
-.legend-cell > .live { width: 100%; }
-.legend-label { color: var(--ink); font-weight: 800; text-align: center; white-space: nowrap; }
+.legend { display: grid; gap: var(--space-6); padding: var(--space-10); border-radius: 24px; background: var(--surface); }
+.legend-cell { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); min-width: 0; }
+.legend-cell > .live { width: 100%; height: 5.5rem; }
+.legend-label { color: var(--ink); font-weight: 800; line-height: 1.15; text-align: center; white-space: nowrap; }
 .board-sum .sum-scene { flex: 1; min-height: 0; }
 /* The counting game's pieces in 3D: the scene fills this box. */
 .table-3d { position: relative; flex: 1; min-height: 0; }

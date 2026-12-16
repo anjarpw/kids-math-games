@@ -1,3 +1,5 @@
+"use client";
+
 import { borders, clusters } from "@/game/times";
 import { COS, SIN } from "@/items/3d/core";
 import { LiveSvg, PieceImage } from "@/items/3d/piece-image";
@@ -53,7 +55,7 @@ export function TimesBoard({
   look?: CellStyle;
   /** Whether the boxes show their counts; without, they are to be counted. */
   numbered?: boolean;
-  /** With the board's clear area, the whole grid is framed in the middle of it, as near as it can, nudged by `camera`. */
+  /** With the board's clear area, the filled boxes (and one more row and column, and the numbers along the top and left) are framed in the middle of it, as near as it can, nudged by `camera`. */
   area?: ClearArea | null;
   camera?: Camera;
 }) {
@@ -91,7 +93,15 @@ export function TimesBoard({
   const right = Math.max(...placed.map((p) => p.at.x + p.rect.x + p.rect.width));
   const bottom = Math.max(...placed.map((p) => p.at.y + p.rect.y + p.rect.height));
   const whole = { x: left, y: top, width: right - left, height: bottom - top };
-  const viewBox = useGlidingView(area ? framedView(whole, area, camera) : [whole.x, whole.y, whole.width, whole.height]);
+  // The camera's focus: the boxes filled so far and one more row and column, to stretch into; from the board's top-left corner, so the numbers along the top and the left stay in sight.
+  const near = placed.filter(({ key }) => {
+    const cell = /^(-?\d+)-(-?\d+)$/.exec(key);
+    return !!cell && Number(cell[1]) <= rows && Number(cell[2]) <= cols;
+  });
+  const focusRight = Math.max(...near.map((p) => p.at.x + p.rect.x + p.rect.width));
+  const focusBottom = Math.max(...near.map((p) => p.at.y + p.rect.y + p.rect.height));
+  const focus = { x: left, y: top, width: focusRight - left, height: focusBottom - top };
+  const viewBox = useGlidingView(area ? framedView(focus, area, camera, whole) : [whole.x, whole.y, whole.width, whole.height]);
   return (
     <LiveSvg
       viewBox={viewBox}

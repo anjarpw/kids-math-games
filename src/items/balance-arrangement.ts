@@ -1,19 +1,82 @@
-import { config, turnedQuarter, type Positioning } from "./arrangement";
-import type { ItemSet } from "./types";
-import { Positioning5StackedOn2X, type ItemArrangementConfig } from "./units";
+import type { ItemSet, Place } from "./types";
+import {
+    multiply,
+    OriginalMatrix,
+    Positioning3XBy3ZBase,
+    Positioning5StackedOn2X,
+    rotate,
+    translate,
+    type ItemArrangementConfig,
+    type Size3D,
+    type ThreeLevelSize as Places,
+    type Transform3D,
+} from "./units";
 
 /*
  * How each set's pieces are arranged in the balance's trays: a copy of
- * arrangement.ts, the sizes the same, for setting the balance out on its own.
- * What is different: everything is stacked up, two piles of five for ten,
- * the ones as well as the tens (Positioning5StackedOn2X), a pile filled
- * before the next starts beside it. Nothing leans, as the candy and sausage
- * packs do on the stocking tray: a leaning pack cannot be piled. The balance
- * goes up to 99, so the hundreds are only here to be complete.
+ * arrangement.ts, standing on its own, so either can change without the
+ * other. The sizes are the same. What is different: everything is stacked
+ * up, two piles of five for ten, the ones as well as the tens
+ * (Positioning5StackedOn2X), a pile filled before the next starts beside it.
+ * Nothing leans, as the candy and sausage packs do on the stocking tray: a
+ * leaning pack cannot be piled. The balance goes up to 99, so the hundreds
+ * are only here to be complete.
  */
+
+/** A positioning function: where the i-th item goes, for items whose bounding boxes are `size`. */
+export type Positioning = (i: number, size: Size3D) => Transform3D
 
 /** Piled up, five high, a pile filled before the next starts beside it (along x). */
 const PILED: Positioning = Positioning5StackedOn2X
+
+/** How each place's items stand in the balance, unless a set says otherwise: hundreds 3 by 3, tens and ones piled 5 high. */
+const BALANCE_LAYOUT: Places<Positioning> = {
+    hundreds: Positioning3XBy3ZBase,
+    tens: PILED,
+    ones: PILED,
+}
+
+/** How a place's group is moved as a whole, from the groups before it: see ItemArrangementConfig's shift. */
+type Shift = NonNullable<ItemArrangementConfig[Place]["shift"]>
+
+/**
+ * How the groups move, unless a set says otherwise: the tens back (-z) by half
+ * the width of the hundreds' group, the ones back from where the tens' group
+ * starts by half its width.
+ */
+const BALANCE_SHIFT: Partial<Places<Shift>> = {
+    tens: (before) => ({ z: -(before.hundreds?.size.x ?? 0) / 2 }),
+    ones: (before) => ({ z: (before.tens?.refPosition.z ?? 0) - (before.tens?.size.x ?? 0) / 2 }),
+}
+
+/**
+ * Builds a config from each place's bounding box, and where a set does not do
+ * as usual, its own positioning functions and shifts (a shift of null: the
+ * group does not move).
+ */
+function config(box: Places<Size3D>, layout: Partial<Places<Positioning>> = {}, shift: Partial<Places<Shift | null>> = {}): ItemArrangementConfig {
+    const place = (p: Place) => {
+        const position = layout[p] ?? BALANCE_LAYOUT[p]
+        const moved = shift[p] === null ? undefined : (shift[p] ?? BALANCE_SHIFT[p])
+        return { size: box[p], rearrangeFn: (i: number) => position(i, box[p]), shift: moved }
+    }
+    return { hundreds: place("hundreds"), tens: place("tens"), ones: place("ones") }
+}
+
+/**
+ * A layout for items turned a quarter round about y, set out by `position` as
+ * if their box were turned too: its x and z swap. `way` 90 turns +z towards
+ * +x; the turn takes the box to z from -size.x, so it moves size.x along z,
+ * back onto the origin. `way` -90 turns +x towards +z; the box goes to x from
+ * -size.z, so it moves size.z along x.
+ */
+function turnedQuarter(position: Positioning, way: 90 | -90 = 90): Positioning {
+    return (i, size) => {
+        const back = way === 90 ? { x: 0, y: 0, z: size.x } : { x: size.z, y: 0, z: 0 }
+        const turn = translate(rotate(OriginalMatrix, "y", way), back)
+        return multiply(position(i, { x: size.z, y: size.y, z: size.x }), turn)
+    }
+}
 
 /* Chocolate: chunks and bars each in two piles of five. */
 export const CHOCOLATE_BALANCE = config(

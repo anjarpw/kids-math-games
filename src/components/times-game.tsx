@@ -63,7 +63,7 @@ export function TimesGame() {
   const [look, setLook] = useState<CellStyle>(savedStyle);
   const boardRef = useRef<HTMLDivElement>(null);
   const camera = useCamera();
-  const area = useClearArea(boardRef);
+  const clearArea = useClearArea(boardRef);
 
   function choose(k: CellStyle) {
     setLook(k);
@@ -188,7 +188,7 @@ export function TimesGame() {
           // Plain blocks show their counts; cars, houses and nutcrackers are to be counted.
           numbered={look === "number"}
           // Framed in the clear part of the screen, nudged by the camera's buttons.
-          area={area}
+          area={clearArea}
           camera={camera.camera}
           label={`A grid of 10 by 10 boxes. From the corner, ${plural(rows, "row", "rows")} of ${plural(cols, "box", "boxes")} are filled, ${rows * cols} in all.`}
         />

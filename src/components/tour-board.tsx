@@ -1,3 +1,5 @@
+"use client";
+
 import type { CSSProperties } from "react";
 import { COS, SIN } from "@/items/3d/core";
 import { LiveSvg, PieceImage } from "@/items/3d/piece-image";
@@ -85,7 +87,7 @@ export function TourBoard({
   // Room above the back row for the tallest token, whichever is chosen, so the board does not move when it changes.
   const top = Math.min(r.y, ...TOKENS.map((k) => modelRect(tokenId(k)).y * TOKEN_SCALE));
   const whole: [number, number, number, number] = [r.x, top, last.x + r.width, last.y + r.y + r.height - top];
-  const viewBox = useGlidingView(frame?.length && area ? framedView(frameBox(frame, r, top), area, camera) : whole);
+  const viewBox = useGlidingView(frame?.length && area ? framedView(frameBox(frame, r, top), area, camera, { x: whole[0], y: whole[1], width: whole[2], height: whole[3] }) : whole);
   const at = token === null ? null : spot(token);
   return (
     <LiveSvg
