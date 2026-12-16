@@ -165,22 +165,37 @@ function drawLid(w: number, h: number) {
   };
 }
 
-/* The bento box round ten rolls: black lacquer outside, red inside, and a lid that comes off to show them. */
+/*
+ * The bento box round ten rolls: black lacquer outside, red inside, and a lid
+ * that comes off to show them. Gold lines along its edges, so two black boxes
+ * side by side or one on another can be told apart.
+ */
 const WALL = 4;
 const LID = 3;
 function bento(u: number, v: number, z: number) {
   const black = paint("#1d1d22", { rough: 0.35 });
   const red = paint("#b8262b", { rough: 0.4 });
   const top = z + 3;
+  const gold = paint("#d9a93a", { metal: 0.6, rough: 0.3 });
+  const [u0, u1, v0, v1] = [-WALL, u + WALL, -WALL, v + WALL];
+  const T = 0.3; // how far a line stands out of its face
+  const L = 1.2; // how wide a line is
   // Each wall: black outside, red facing the sushi.
   return group(
     block(-WALL, 0, -WALL, v + WALL, -2, top, [red, black, black, black, black, black]),
     block(u, u + WALL, -WALL, v + WALL, -2, top, [black, red, black, black, black, black]),
     block(0, u, -WALL, 0, -2, top, [black, black, black, black, red, black]),
     block(0, u, v, v + WALL, -2, top, [black, black, black, black, black, red]),
-    // A thin gold line round the rim.
-    block(-WALL, u + WALL, v + WALL, v + WALL + 0.3, top - 3, top - 2, paint("#d9a93a", { metal: 0.6, rough: 0.3 })),
-    block(u + WALL, u + WALL + 0.3, -WALL, v + WALL, top - 3, top - 2, paint("#d9a93a", { metal: 0.6, rough: 0.3 })),
+    // Gold lines on the faces that show (the front, +v, and the end, +u): round the rim, along the bottom, and up the corners.
+    block(u0, u1, v1, v1 + T, top - 3, top - 2, gold),
+    block(u1, u1 + T, v0, v1, top - 3, top - 2, gold),
+    block(u0, u1, v1, v1 + T, -2, -2 + L, gold),
+    block(u1, u1 + T, v0, v1, -2, -2 + L, gold),
+    block(u0, u0 + L, v1, v1 + T, -2, top, gold),
+    block(u1 - L, u1, v1, v1 + T, -2, top, gold),
+    block(u1, u1 + T, v0, v0 + L, -2, top, gold),
+    // And round the top of the lid, coming off with it.
+    wrapper(group(block(u0, u1, v1, v1 + T, top + LID - L, top + LID, gold), block(u1, u1 + T, v0, v1, top + LID - L, top + LID, gold))),
     // The lid: black at its edges, its top printed.
     wrapper(block(-WALL, u + WALL, -WALL, v + WALL, top, top + LID, [black, black, printed(u + 2 * WALL, v + 2 * WALL, drawLid(u + 2 * WALL, v + 2 * WALL), "#b8262b"), black, black, black])),
   );

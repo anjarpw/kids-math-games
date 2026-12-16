@@ -13,6 +13,7 @@ import { CellIcon, TimesBoard } from "./times-board";
 import { TurnBadge } from "./turn-badge";
 import { useSession } from "./use-session";
 import "./game.css";
+import { CameraPad, useCamera, useClearArea } from "./camera";
 
 const KEYS: Record<string, Direction> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 const PAD: { direction: Direction; arrow: string; says: string; label: string }[] = [
@@ -61,6 +62,8 @@ export function TimesGame() {
   const [points, setPoints] = useState(0);
   const [look, setLook] = useState<CellStyle>(savedStyle);
   const boardRef = useRef<HTMLDivElement>(null);
+  const camera = useCamera();
+  const area = useClearArea(boardRef);
 
   function choose(k: CellStyle) {
     setLook(k);
@@ -184,9 +187,13 @@ export function TimesGame() {
           look={look}
           // Plain blocks show their counts; cars, houses and nutcrackers are to be counted.
           numbered={look === "number"}
+          // Framed in the clear part of the screen, nudged by the camera's buttons.
+          area={area}
+          camera={camera.camera}
           label={`A grid of 10 by 10 boxes. From the corner, ${plural(rows, "row", "rows")} of ${plural(cols, "box", "boxes")} are filled, ${rows * cols} in all.`}
         />
       </div>
+      <CameraPad control={camera} className="tour-camera" />
 
       {/* What to do, said by the chosen character; the cheer for a right answer is the splash. */}
       <Guide lines={solved ? [] : [message ?? `Stretch the boxes from the corner: make ${plural(m, "row", "rows")} of ${n}!`]} />

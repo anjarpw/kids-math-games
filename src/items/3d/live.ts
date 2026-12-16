@@ -247,6 +247,8 @@ function drawRegion(region: Region): boolean {
     const spin = parseFloat(style.getPropertyValue("--spin")) || 0;
     // Turned about the upright (by --turn, in degrees), as a spinning ring is.
     const turn = parseFloat(style.getPropertyValue("--turn")) || 0;
+    // Tilted about its own across line (by --tilt, in degrees), before it is turned, as a pack leaning in a display is.
+    const tilt = parseFloat(style.getPropertyValue("--tilt")) || 0;
     let at = ground(m.e - r.x * scale, m.f - r.y * scale + lift);
     // Turned with a bigger piece ([data-pivot], the point "x y" in its own units): about that piece's middle, not its own.
     const pivot = turn ? el.closest<SVGGraphicsElement>("[data-pivot]") : null;
@@ -262,7 +264,7 @@ function drawRegion(region: Region): boolean {
     const marker = el.nextElementSibling;
     const wrapped = !!marker?.classList.contains("wrapper") && getComputedStyle(marker).display !== "none";
     groupOf(el).els.push(el);
-    groupOf(el).placed.push({ id, u: at.u, v: at.v, scale, wrapper: wrapped ? "show" : "hide", lift, spin, turn, opacity: opacity > 0.99 ? 1 : opacity });
+    groupOf(el).placed.push({ id, u: at.u, v: at.v, scale, wrapper: wrapped ? "show" : "hide", lift, spin, turn, tilt, opacity: opacity > 0.99 ? 1 : opacity });
   }
 
   canvasAtLeast(width, height);

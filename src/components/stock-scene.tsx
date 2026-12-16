@@ -40,7 +40,7 @@ export type Made = { key: string; model: string; from: string[] };
 /** What `build` gives back: the pieces, each named with its own key, and any pieces made of ten others, in root.userData.made. */
 export type SceneRoot = Group & { userData: { made?: Made[] } };
 
-/** How long the pieces take to move from one scene to the next. */
+/** How long the pieces take to move from one scene to the next, unless a scene says otherwise. */
 const CHANGE_MS = 1100;
 /** How long a ten or a hundred stays open, once clicked. */
 const OPEN_MS = 3000;
@@ -157,10 +157,13 @@ function takePieces(root: SceneRoot): { stage: Group; laid: Laid } {
  * not follow the pointer, only aims at the middle of the bounding box, as
  * near as it can stand with all of it in sight, so it zooms in and out as
  * pieces come and go. Built again whenever `build` changes; with `animate`,
- * the pieces move from the old scene to the new (see tracksBetween). A ten or
+ * the pieces move from the old scene to the new (see tracksBetween), taking
+ * `changeMs`. A ten or
  * a hundred, clicked, opens into the ten pieces it is made of, for a while.
+ * A piece with a function userData.everyFrame(now) has it called every frame
+ * while it shows, to change itself.
  */
-export function FittedScene({ build, animate = false, className }: { build: () => SceneRoot; animate?: boolean; className?: string }) {
+export function FittedScene({ build, animate = false, changeMs = CHANGE_MS, className }: { build: () => SceneRoot; animate?: boolean; changeMs?: number; className?: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   /** The scene as it is drawn now, kept from one build to the next, for the move between them. */
@@ -182,8 +185,14 @@ export function FittedScene({ build, animate = false, className }: { build: () =
     const before = shownRef.current;
     shownRef.current = { laid, bounds };
     const tracks = animate && before ? tracksBetween(before.laid, laid, stage) : [];
+    // Each piece where it starts, before the first frame is drawn.
+    for (const { object, at } of tracks) {
+      const m = at(0);
+      object.visible = m !== null;
+      if (m) object.matrix.copy(m);
+    }
     const fromBounds = before?.bounds.clone() ?? bounds.clone();
-    let changeStart = tracks.length ? -1 : null as number | null;
+    let changeStart: number | null = tracks.length ? -1 : null;
     let seen: Seen | null = null;
     let cancelled = false;
     let frame = 0;
@@ -203,7 +212,7 @@ export function FittedScene({ build, animate = false, className }: { build: () =
       }
       const ctx = canvas.getContext("2d")!;
       ctx.clearRect(0, 0, width, height);
-      const t = changeStart === null ? 1 : changeStart < 0 ? 0 : Math.min(1, (performance.now() - changeStart) / CHANGE_MS);
+      const t = changeStart === null ? 1 : changeStart < 0 ? 0 : Math.min(1, (performance.now() - changeStart) / changeMs);
       const view = new Box3(fromBounds.min.clone().lerp(bounds.min, ease(t)), fromBounds.max.clone().lerp(bounds.max, ease(t)));
       if (view.isEmpty()) return;
       canvasAtLeast(width, height);
@@ -218,7 +227,7 @@ export function FittedScene({ build, animate = false, className }: { build: () =
       let moving = false;
       if (changeStart !== null) {
         if (changeStart < 0) changeStart = now;
-        const t = Math.min(1, (now - changeStart) / CHANGE_MS);
+        const t = Math.min(1, (now - changeStart) / changeMs);
         for (const { object, at } of tracks) {
           const m = at(t);
           object.visible = m !== null;
@@ -240,6 +249,13 @@ export function FittedScene({ build, animate = false, className }: { build: () =
           whole.visible = true;
           opened.delete(whole);
         } else moving = true;
+      }
+      // Pieces that change by themselves, frame by frame, such as a pulsing tint: drawn again for as long as they are there.
+      for (const piece of stage.children) {
+        if (piece.visible && typeof piece.userData.everyFrame === "function") {
+          piece.userData.everyFrame(now);
+          moving = true;
+        }
       }
       return moving;
     };
@@ -300,7 +316,7 @@ export function FittedScene({ build, animate = false, className }: { build: () =
     // Printed faces (labels) need their fonts first.
     fontsReady.then(() => {
       draw();
-      if (changeStart !== null) run();
+      if (changeStart !== null || stage.children.some((p) => p.userData.everyFrame)) run();
     });
     const sizes = new ResizeObserver(draw);
     sizes.observe(host);
@@ -309,14 +325,13 @@ export function FittedScene({ build, animate = false, className }: { build: () =
       if (frame) cancelAnimationFrame(frame);
       host.removeEventListener("click", click);
       sizes.disconnect();
-      // Cut short: what is shown is where the next scene starts from, without what was only passing through.
+      // Cut short, the pieces stay where they are: the next scene moves them on from there. Opened pieces close.
       for (const [whole, o] of opened) {
         for (const p of o.parts) stage.remove(p.object);
         whole.visible = true;
       }
-      if (changeStart !== null) for (const { object, at } of tracks) if (laid.pieces.has(object.name)) object.matrix.copy(at(1) ?? object.matrix);
     };
-  }, [build, animate]);
+  }, [build, animate, changeMs]);
 
   return (
     <div ref={hostRef} className={`stock-scene ${className ?? ""}`}>

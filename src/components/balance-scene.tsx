@@ -1,7 +1,11 @@
 import { useMemo, type CSSProperties } from "react";
+import { CameraPad, useCamera, viewOf } from "./camera";
+import { Euler, Vector3 } from "three";
 import { LiveSvg, PieceImage } from "@/items/3d/piece-image";
 import { COS, SIN } from "@/items/3d/core";
-import { modelBox, modelRect } from "@/items/3d/registry";
+import { modelRect } from "@/items/3d/registry";
+import { arrangedPieces } from "@/items/arrangement";
+import { balanceArrangementFor } from "@/items/balance-arrangement";
 import type { ItemSet } from "@/items";
 import type { Place } from "@/items/types";
 import type { Puzzle } from "@/game/balance";
@@ -20,8 +24,6 @@ const F = (FRAME * Math.PI) / 180;
 const PART_TURN = FRAME - 45;
 
 const PAD = 22; // inside a tray, round its pieces
-const ROW_GAP = 26; // between the hundreds and the row in front of them
-const BLOCK_GAP = 30; // between the tens and the ones
 const GAUGE_GAP = 210; // between the trays, where the gauge stands
 const SIDE = 36; // the body past the trays, at the sides
 const BACK = 30; // and behind them
@@ -37,15 +39,6 @@ const DIGIT = 40;
 const PITCH = 30;
 /** The key is drawn bigger than the pieces in the trays, so its labels can be read. */
 
-/**
- * How the pieces of a place stand in a grid: so many front to back in a
- * column, so far apart. Deep columns make the scale reach down the screen,
- * rather than across it, and two of them hold the 19 a tray can have once a
- * bigger piece is broken into ten.
- */
-const ACROSS: Record<Place, number> = { hundreds: 5, tens: 10, ones: 10 };
-const SPACE: Record<Place, number> = { hundreds: 14, tens: 10, ones: 8 };
-
 /** Where a point of the scale shows on screen, in drawing units. */
 function onScreen(X: number, Z: number, Y: number) {
   const u = X * Math.cos(F) + Z * Math.sin(F);
@@ -53,89 +46,53 @@ function onScreen(X: number, Z: number, Y: number) {
   return { x: (u - v) * COS, y: (u + v) * SIN - Y };
 }
 
-/** How much ground a piece of a place covers, turned with the scale, and where that is from its origin. */
-function footing(items: ItemSet, place: Place) {
-  const { id, scale } = items[place].model;
-  const b = modelBox(id);
-  return {
-    x0: b.min.x * scale,
-    z0: b.min.z * scale,
-    w: (b.max.x - b.min.x) * scale,
-    d: (b.max.z - b.min.z) * scale,
-    h: b.max.y * scale,
-  };
-}
-type Foot = ReturnType<typeof footing>;
-
-/** The grid `n` pieces of a place make: columns of `ACROSS` pieces, front to back, side by side. */
-function grid(foot: Foot, place: Place, n: number) {
-  const a = ACROSS[place];
-  const g = SPACE[place];
-  const cols = Math.ceil(n / a);
-  const rows = Math.min(n, a);
-  return {
-    w: n ? cols * foot.w + (cols - 1) * g : 0,
-    d: n ? rows * foot.d + (rows - 1) * g : 0,
-    at: (i: number) => ({
-      x: Math.floor(i / a) * (foot.w + g),
-      z: (i % a) * (foot.d + g),
-    }),
-  };
-}
-
-type Spot = { key: string; place: Place; X: number; Z: number };
+/**
+ * A piece in a tray: where its model's origin is, from the back-left corner
+ * of the tray's room (X across, Z towards the viewer), how high it stands
+ * (rise), and how it is turned about the upright (yaw) and tipped about its
+ * own across line (tilt), in degrees.
+ */
+type Spot = { key: string; place: Place; X: number; Z: number; rise: number; yaw: number; tilt: number };
 
 /**
- * The room one number needs at most (`room` of each place), and where the
- * pieces of `value` go in it: the hundreds at the back, the tens and ones
- * side by side in front of them, each row in the middle. Corners are from
- * the room's back-left.
+ * A tray's room and where pieces go in it, set out as balance-arrangement.ts
+ * says, at the pieces' own size. The room is as big as the
+ * most of each place it can hold, set out that way; fewer pieces stand in
+ * its middle.
  */
-function zone(feet: Record<Place, Foot>, places: readonly Place[], room: Record<Place, number>) {
-  const back = places.filter((p) => p === "hundreds");
-  const front = places.filter((p) => p !== "hundreds");
-  const full = (p: Place) => grid(feet[p], p, room[p]);
-  const rowW = (row: Place[], size: (p: Place) => { w: number }) => {
-    const shown = row.filter((p) => size(p).w > 0);
-    return (
-      shown.reduce((s, p) => s + size(p).w, 0) +
-      BLOCK_GAP * Math.max(0, shown.length - 1)
-    );
-  };
-  const backD = Math.max(0, ...back.map((p) => full(p).d));
-  const frontD = Math.max(0, ...front.map((p) => full(p).d));
-  const width = Math.max(rowW(back, full), rowW(front, full));
-  const frontZ = back.length ? backD + ROW_GAP : 0;
-  const depth = frontZ + frontD;
+function arrangedRoom(items: ItemSet, most: Record<Place, number>) {
+  const arrangement = balanceArrangementFor(items);
+  const full = arrangedPieces(items, most, arrangement).box;
+  const width = full?.size.x ?? 0;
+  const depth = full?.size.z ?? 0;
+  const height = full?.size.y ?? 0;
 
   /** Where the pieces go: for a number, or for so many of each place, which may be more than nine. */
   function lay(value: number | Record<Place, number>, name: string): Spot[] {
-    const digits = typeof value === "number" ? split(value) : value;
-    const spots: Spot[] = [];
-    for (const [row, z, d] of [
-      [back, 0, backD],
-      [front, frontZ, frontD],
-    ] as const) {
-      const blocks = row.map((p) => ({ p, g: grid(feet[p], p, digits[p]) }));
-      let x = (width - rowW(row, (p) => blocks.find((b) => b.p === p)!.g)) / 2;
-      for (const { p, g } of blocks) {
-        if (!g.w) continue;
-        for (let i = 0; i < digits[p]; i++) {
-          const at = g.at(i);
-          spots.push({
-            key: `${name}-${p}-${i}`,
-            place: p,
-            X: x + at.x,
-            Z: z + (d - g.d) / 2 + at.z,
-          });
-        }
-        x += g.w + BLOCK_GAP;
-      }
-    }
-    return spots;
+    const { pieces, box } = arrangedPieces(items, typeof value === "number" ? split(value) : value, arrangement);
+    if (!box) return [];
+    // In the middle of the room.
+    const dx = (width - box.size.x) / 2 - box.refPosition.x;
+    const dz = (depth - box.size.z) / 2 - box.refPosition.z;
+    return pieces.map(({ place, n, matrix }) => {
+      const at = new Vector3().setFromMatrixPosition(matrix);
+      const turn = new Euler().setFromRotationMatrix(matrix, "YXZ");
+      return {
+        key: `${name}-${place}-${n}`,
+        place,
+        X: at.x + dx,
+        Z: at.z + dz,
+        rise: at.y - box.refPosition.y,
+        yaw: (turn.y * 180) / Math.PI,
+        tilt: (turn.x * 180) / Math.PI,
+      };
+    });
   }
-  return { width, depth, lay };
+  return { width, depth, height, lay };
 }
+
+/** How near the camera on the scale starts: zoomed in. */
+const START_ZOOM = 1.5;
 
 /** How heavy one side is against the other: from -1 (the right is much heavier) to 1, and 0 when they match. */
 function lean(left: number, right: number) {
@@ -181,7 +138,11 @@ function Part({
   );
 }
 
-/** The pieces in a tray, turned to line up with it. Their parts, on hover, turn with them. */
+/**
+ * The pieces in a tray, turned to line up with it, each at its own size (the
+ * arrangement's), standing, turned and tipped where the arrangement puts it.
+ * Their parts, on hover, turn with them.
+ */
 function Pieces({
   items,
   spots,
@@ -197,31 +158,28 @@ function Pieces({
 }) {
   return (
     <>
-      {spots.map(({ key, place, X, Z }) => {
+      {spots.map(({ key, place, X, Z, rise, yaw, tilt }) => {
         const { id, scale } = items[place].model;
         const r = modelRect(id);
-        const b = modelBox(id);
-        // The piece's corner is at (X, Z): its origin is that far from its corner.
-        const at = onScreen(
-          x + X - b.min.x * scale,
-          z + Z - b.min.z * scale,
-          TRAY_Y,
-        );
-        const rx = r.x * scale;
-        const ry = r.y * scale;
+        const at = onScreen(x + X, z + Z, TRAY_Y + rise);
         return (
           <g
             key={key}
             className={`balance-piece ${className ?? ""}`}
-            data-pivot={`${-rx} ${-ry}`}
+            data-pivot={`${-r.x} ${-r.y}`}
             style={
               {
-                transform: `translate(${at.x + rx}px, ${at.y + ry}px)`,
-                "--turn": FRAME,
+                transform: `translate(${at.x + r.x}px, ${at.y + r.y}px)`,
+                "--turn": FRAME + yaw,
+                "--tilt": tilt,
+                "--rise": rise,
               } as CSSProperties
             }
           >
-            <HoverParts item={items[place]} part={partOf(items, place)} />
+            {/* The piece's own picture is drawn at `scale`: back to its full size, as the arrangement has it. */}
+            <g transform={`scale(${1 / scale})`}>
+              <HoverParts item={items[place]} part={partOf(items, place)} />
+            </g>
           </g>
         );
       })}
@@ -279,7 +237,6 @@ export function BalanceScene({
   puzzle,
   adding,
   counts,
-  places,
   room: most,
 }: {
   items: ItemSet;
@@ -287,18 +244,10 @@ export function BalanceScene({
   adding: number;
   /** What the player added, so many of each place: a broken-up piece can leave more than nine. */
   counts: Record<Place, number>;
-  places: readonly Place[];
   /** The most of each place a tray has room for. */
   room: Record<Place, number>;
 }) {
-  const room = useMemo(() => {
-    const feet = {
-      hundreds: footing(items, "hundreds"),
-      tens: footing(items, "tens"),
-      ones: footing(items, "ones"),
-    };
-    return { feet, ...zone(feet, places, most) };
-  }, [items, places, most]);
+  const room = useMemo(() => arrangedRoom(items, most), [items, most]);
 
   const depth = room.depth + 2 * PAD;
   const leftW = room.width + 2 * PAD;
@@ -308,7 +257,7 @@ export function BalanceScene({
   const total = rightX + rightW;
   const gaugeX = leftW + GAUGE_GAP / 2;
   const gaugeZ = depth / 2;
-  const tallest = Math.max(...places.map((p) => room.feet[p].h));
+  const tallest = room.height;
 
   // On screen: everything the scale can reach, and the key to its left.
   const corners = [];
@@ -333,8 +282,8 @@ export function BalanceScene({
   const sx1 = Math.max(...corners.map((c) => c.x)) + MARGIN;
   const sy0 = Math.min(...corners.map((c) => c.y)) - MARGIN;
   const sy1 = Math.max(...corners.map((c) => c.y)) + MARGIN;
-  const top = sy0;
-  const bottom = sy1;
+  const camera = useCamera(START_ZOOM);
+  const full = { x: sx0, y: sy0, width: sx1 - sx0, height: sy1 - sy0 };
 
   const weight = lean(puzzle.left, puzzle.right + adding);
   // The heavier side goes down; on screen, lower by dy is lower by dy in 3D.
@@ -347,99 +296,103 @@ export function BalanceScene({
   const reading = weight > 0 ? "left" : weight < 0 ? "right" : null;
 
   return (
-    <LiveSvg
-      className="balance-scene"
-      viewBox={`${sx0} ${top} ${sx1 - sx0} ${bottom - top}`}
-      preserveAspectRatio="xMidYMid meet"
-      role="img"
-      aria-label={`A scale. The left tray holds ${puzzle.left}. The right tray holds ${puzzle.right}, and ${adding} you added. ${reading ? `The needle leans to the ${reading}: that side is heavier.` : "The needle points straight up: they weigh the same."}`}
-    >
-      {/* The scale keeps to its own room, clear of the key. */}
-      <g
-        data-group="scale"
-        data-room={`${sx0} ${sy0} ${sx1 - sx0} ${sy1 - sy0}`}
+    // Zoomed in on the scale; drag or the arrows to move about it, the wheel or − and + to zoom.
+    <div className="balance-view" {...camera.dragHandlers(full)}>
+      <LiveSvg
+        className="balance-scene"
+        viewBox={viewOf(full, camera.camera)}
+        preserveAspectRatio="xMidYMid meet"
+        role="img"
+        aria-label={`A scale. The left tray holds ${puzzle.left}. The right tray holds ${puzzle.right}, and ${adding} you added. ${reading ? `The needle leans to the ${reading}: that side is heavier.` : "The needle points straight up: they weigh the same."}`}
       >
-        <Part
-          id={`balance/body/${-SIDE}/${Math.round(total + SIDE)}/${-BACK}/${Math.round(depth + FRONT)}/${BODY}`}
-          X={0}
-          Z={0}
-          Y={0}
-        />
-        <Part
-          id={`balance/gauge/${GAUGE.width}/${GAUGE.depth}/${GAUGE.height}/${GAUGE.dialY}/${GAUGE.radius}`}
-          X={gaugeX}
-          Z={gaugeZ}
-          Y={BODY}
-        />
-        <Part
-          id={`balance/needle/${Math.round(GAUGE.radius * 0.8)}`}
-          X={gaugeX}
-          Z={gaugeZ + GAUGE.depth / 2 + 2}
-          Y={BODY + GAUGE.dialY}
-          style={
-            {
-              "--spin": weight * NEEDLE_MAX,
-              transition: "--spin 0.9s cubic-bezier(0.3, 1.3, 0.5, 1)",
-            } as CSSProperties
-          }
-        />
-        <Display
-          X={PAD + room.width / 2}
-          Z={depth + FRONT}
-          value={puzzle.left}
-          kind="plain"
-        />
-        <Display
-          X={rightX + PAD + room.width / 2}
-          Z={depth + FRONT}
-          value={puzzle.right}
-          kind="plain"
-        />
-        <Display
-          X={rightX + divide + PAD / 2 + room.width / 2}
-          Z={depth + FRONT}
-          value={adding}
-          kind="add"
-        />
-
-        <g className="balance-box" style={riding(drop)}>
+        {/* The scale keeps to its own room, clear of the key. */}
+        <g
+          data-group="scale"
+          data-room={`${sx0} ${sy0} ${sx1 - sx0} ${sy1 - sy0}`}
+        >
           <Part
-            id={`balance/tray/${Math.round(leftW)}/${Math.round(depth)}/0/${STEM + 20}`}
+            id={`balance/body/${-SIDE}/${Math.round(total + SIDE)}/${-BACK}/${Math.round(depth + FRONT)}/${BODY}`}
             X={0}
             Z={0}
-            Y={TRAY_Y}
-            own={false}
+            Y={0}
           />
-          <Pieces
-            items={items}
-            spots={room.lay(puzzle.left, "left")}
-            x={PAD}
-            z={PAD}
-          />
-        </g>
-        <g className="balance-box" style={riding(-drop)}>
           <Part
-            id={`balance/tray/${Math.round(rightW)}/${Math.round(depth)}/${Math.round(divide)}/${STEM + 20}`}
-            X={rightX}
-            Z={0}
-            Y={TRAY_Y}
-            own={false}
+            id={`balance/gauge/${GAUGE.width}/${GAUGE.depth}/${GAUGE.height}/${GAUGE.dialY}/${GAUGE.radius}`}
+            X={gaugeX}
+            Z={gaugeZ}
+            Y={BODY}
           />
-          <Pieces
-            items={items}
-            spots={room.lay(puzzle.right, "fixed")}
-            x={rightX + PAD}
-            z={PAD}
+          <Part
+            id={`balance/needle/${Math.round(GAUGE.radius * 0.8)}`}
+            X={gaugeX}
+            Z={gaugeZ + GAUGE.depth / 2 + 2}
+            Y={BODY + GAUGE.dialY}
+            style={
+              {
+                "--spin": weight * NEEDLE_MAX,
+                transition: "--spin 0.9s cubic-bezier(0.3, 1.3, 0.5, 1)",
+              } as CSSProperties
+            }
           />
-          <Pieces
-            items={items}
-            spots={room.lay(counts, "added")}
-            x={rightX + divide + PAD / 2}
-            z={PAD}
-            className="balance-piece-added"
+          <Display
+            X={PAD + room.width / 2}
+            Z={depth + FRONT}
+            value={puzzle.left}
+            kind="plain"
           />
+          <Display
+            X={rightX + PAD + room.width / 2}
+            Z={depth + FRONT}
+            value={puzzle.right}
+            kind="plain"
+          />
+          <Display
+            X={rightX + divide + PAD / 2 + room.width / 2}
+            Z={depth + FRONT}
+            value={adding}
+            kind="add"
+          />
+
+          <g className="balance-box" style={riding(drop)}>
+            <Part
+              id={`balance/tray/${Math.round(leftW)}/${Math.round(depth)}/0/${STEM + 20}`}
+              X={0}
+              Z={0}
+              Y={TRAY_Y}
+              own={false}
+            />
+            <Pieces
+              items={items}
+              spots={room.lay(puzzle.left, "left")}
+              x={PAD}
+              z={PAD}
+            />
+          </g>
+          <g className="balance-box" style={riding(-drop)}>
+            <Part
+              id={`balance/tray/${Math.round(rightW)}/${Math.round(depth)}/${Math.round(divide)}/${STEM + 20}`}
+              X={rightX}
+              Z={0}
+              Y={TRAY_Y}
+              own={false}
+            />
+            <Pieces
+              items={items}
+              spots={room.lay(puzzle.right, "fixed")}
+              x={rightX + PAD}
+              z={PAD}
+            />
+            <Pieces
+              items={items}
+              spots={room.lay(counts, "added")}
+              x={rightX + divide + PAD / 2}
+              z={PAD}
+              className="balance-piece-added"
+            />
+          </g>
         </g>
-      </g>
-    </LiveSvg>
+      </LiveSvg>
+      <CameraPad control={camera} className="balance-camera" />
+    </div>
   );
 }

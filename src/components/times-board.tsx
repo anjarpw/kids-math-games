@@ -4,6 +4,7 @@ import { LiveSvg, PieceImage } from "@/items/3d/piece-image";
 import { modelRect } from "@/items/3d/registry";
 import type { CellStyle } from "@/items/3d/times";
 import { PITCH } from "@/items/3d/tour";
+import { framedView, useGlidingView, type Camera, type ClearArea } from "./camera";
 
 const EMPTY = "times/cell/empty";
 /** How far out from the grid's edge the dimension lines lie, in cells. */
@@ -40,6 +41,8 @@ export function TimesBoard({
   measured = true,
   look = "number",
   numbered = false,
+  area,
+  camera = { zoom: 1, x: 0, y: 0 },
 }: {
   className?: string;
   label?: string;
@@ -50,6 +53,9 @@ export function TimesBoard({
   look?: CellStyle;
   /** Whether the boxes show their counts; without, they are to be counted. */
   numbered?: boolean;
+  /** With the board's clear area, the whole grid is framed in the middle of it, as near as it can, nudged by `camera`. */
+  area?: ClearArea | null;
+  camera?: Camera;
 }) {
   const items: { key: string; id: string; at: { x: number; y: number }; data?: string }[] = [];
   // Things have their surroundings round the grid too; plain blocks just the grid.
@@ -84,9 +90,11 @@ export function TimesBoard({
   const top = Math.min(...placed.map((p) => p.at.y + p.rect.y));
   const right = Math.max(...placed.map((p) => p.at.x + p.rect.x + p.rect.width));
   const bottom = Math.max(...placed.map((p) => p.at.y + p.rect.y + p.rect.height));
+  const whole = { x: left, y: top, width: right - left, height: bottom - top };
+  const viewBox = useGlidingView(area ? framedView(whole, area, camera) : [whole.x, whole.y, whole.width, whole.height]);
   return (
     <LiveSvg
-      viewBox={`${left} ${top} ${right - left} ${bottom - top}`}
+      viewBox={viewBox}
       className={className}
       preserveAspectRatio="xMidYMid meet"
       data-still

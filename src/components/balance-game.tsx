@@ -105,7 +105,7 @@ export function BalanceGame({ rangeId, items: chosen }: { rangeId: RangeId; item
       </header>
 
       <div className="board board-balance">
-        <BalanceScene items={items} puzzle={puzzle} adding={adding} counts={counts} places={range.places} room={room} />
+        <BalanceScene items={items} puzzle={puzzle} adding={adding} counts={counts} room={room} />
       </div>
 
       {/* What to do, said by the chosen character; the cheer for a right answer is the splash. */}

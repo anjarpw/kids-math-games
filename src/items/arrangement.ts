@@ -1,3 +1,4 @@
+import { BoxGeometry, Mesh, Vector3, type Matrix4 } from "three";
 import { modelBox } from "./3d/registry";
 import type { ItemSet, Place } from "./types";
 import { PLACES } from "./types";
@@ -18,6 +19,9 @@ import {
     type Transform3D,
     Positioning5ZBy2XBase,
     Positioning5StackedOn2Z,
+    boundingBoxOf,
+    rearrangeGroupItems,
+    type BoundingBox3D,
 } from "./units";
 
 /*
@@ -30,7 +34,7 @@ import {
  */
 
 /** A positioning function: where the i-th item goes, for items whose bounding boxes are `size`. */
-type Positioning = (i: number, size: Size3D) => Transform3D
+export type Positioning = (i: number, size: Size3D) => Transform3D
 
 /** How each place's items stand, unless a set says otherwise: hundreds 3 by 3, tens piled 5 high, ones 2 across and 5 along. */
 const USUAL_LAYOUT: Places<Positioning> = {
@@ -57,7 +61,7 @@ const USUAL_SHIFT: Partial<Places<Shift>> = {
  * as usual, its own positioning functions and shifts (a shift of null: the
  * group does not move).
  */
-function config(box: Places<Size3D>, layout: Partial<Places<Positioning>> = {}, shift: Partial<Places<Shift | null>> = {}): ItemArrangementConfig {
+export function config(box: Places<Size3D>, layout: Partial<Places<Positioning>> = {}, shift: Partial<Places<Shift | null>> = {}): ItemArrangementConfig {
     const place = (p: Place) => {
         const position = layout[p] ?? USUAL_LAYOUT[p]
         const moved = shift[p] === null ? undefined : (shift[p] ?? USUAL_SHIFT[p])
@@ -96,7 +100,7 @@ const TILTED_SPACING = 0.8
  * back onto the origin. `way` -90 turns +x towards +z; the box goes to x from
  * -size.z, so it moves size.z along x.
  */
-function turnedQuarter(position: Positioning, way: 90 | -90 = 90): Positioning {
+export function turnedQuarter(position: Positioning, way: 90 | -90 = 90): Positioning {
     return (i, size) => {
         const back = way === 90 ? { x: 0, y: 0, z: size.x } : { x: size.z, y: 0, z: 0 }
         const turn = translate(rotate(OriginalMatrix, "y", way), back)
@@ -251,4 +255,39 @@ export function arrangementFor(items: ItemSet): ItemArrangementConfig {
         measured.set(items.id, c)
     }
     return c
+}
+
+/** One piece set out by the arrangement: its place, its number in the place, and where its model's origin goes (its matrix, in model units). */
+export type ArrangedPiece = { place: Place; n: number; matrix: Matrix4 }
+
+/**
+ * Where each piece of `counts` goes, set out as on the stocking tray
+ * (arrangementFor and rearrangeGroupItems), without building the models: each
+ * place stands in for its model with a plain box as big. For pictures that
+ * place the pieces themselves, as the balance does, by `arrangement` (the
+ * stocking tray's, unless given). Also the box round them all, or null if
+ * there are none.
+ */
+export function arrangedPieces(items: ItemSet, counts: Places<number>, arrangement = arrangementFor(items)): { pieces: ArrangedPiece[]; box: BoundingBox3D | null } {
+    const stand = (place: Place) => {
+        const b = modelBox(`${items.id}/${place}`)
+        const size = b.getSize(new Vector3())
+        const middle = b.getCenter(new Vector3())
+        return new Mesh(new BoxGeometry(size.x, size.y, size.z).translate(middle.x, middle.y, middle.z))
+    }
+    const templates = { hundreds: stand("hundreds"), tens: stand("tens"), ones: stand("ones") }
+    const root = rearrangeGroupItems(templates, counts, arrangement)
+    root.updateMatrixWorld(true)
+    const pieces: ArrangedPiece[] = []
+    root.traverse((o) => {
+        const m = /^(hundreds|tens|ones)-(\d+)$/.exec(o.name)
+        if (m) pieces.push({ place: m[1] as Place, n: Number(m[2]), matrix: o.matrixWorld.clone() })
+    })
+    const box = boundingBoxOf(root)
+    // The copies share their stand-in's geometry; the bounding boxes have their own.
+    for (const t of Object.values(templates)) t.geometry.dispose()
+    root.traverse((o) => {
+        if (o instanceof Mesh && o.name === "bounding-box") o.geometry.dispose()
+    })
+    return { pieces, box }
 }

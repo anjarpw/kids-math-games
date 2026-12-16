@@ -245,14 +245,21 @@ export type Placed = {
   spin?: number;
   /** Degrees it is turned about the upright line through its origin, as seen from above: anticlockwise. */
   turn?: number;
+  /** Degrees it is tipped about its own across line (x) through its origin, before it is turned: as a pack leans in a display. */
+  tilt?: number;
 };
 
 /** The line into the screen, at rest: what a beam tips about. */
 const INTO_SCREEN = new Vector3(1, 0, 1).normalize();
 const turning = new Quaternion();
-/** How a piece stands: tipped first, then turned, as a needle tips in its dial and the dial turns with the scale. */
+const ACROSS = new Vector3(1, 0, 0);
+const tipping = new Quaternion();
+/** How a piece stands: tipped (about the line into the screen) and tilted (about its own x) first, then turned, as a needle tips in its dial and the dial turns with the scale. */
 function standing(p: Placed, q: Quaternion) {
-  return q.setFromAxisAngle(UP, ((p.turn ?? 0) * Math.PI) / 180).multiply(turning.setFromAxisAngle(INTO_SCREEN, ((p.spin ?? 0) * Math.PI) / 180));
+  return q
+    .setFromAxisAngle(UP, ((p.turn ?? 0) * Math.PI) / 180)
+    .multiply(tipping.setFromAxisAngle(ACROSS, ((p.tilt ?? 0) * Math.PI) / 180))
+    .multiply(turning.setFromAxisAngle(INTO_SCREEN, ((p.spin ?? 0) * Math.PI) / 180));
 }
 
 /** Where the camera stands at rest, for a group at `center`, `distance` away. */

@@ -9,6 +9,9 @@ export const RANGES = [
 ] as const satisfies readonly { id: string; min: number; max: number; places: readonly Place[] }[];
 
 export type Range = (typeof RANGES)[number];
+
+/** The balance's ranges: up to 99, tens and ones only. */
+export const BALANCE_RANGES = RANGES.filter((r) => r.max <= 99);
 export type RangeId = Range["id"];
 
 export const findRange = (id: string): Range | undefined => RANGES.find((r) => r.id === id);

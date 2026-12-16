@@ -14,6 +14,7 @@ import { TokenIcon, TourBoard } from "./tour-board";
 import { TurnBadge } from "./turn-badge";
 import { useSession } from "./use-session";
 import "./game.css";
+import { CameraPad, useCamera, useClearArea } from "./camera";
 
 const KEYS: Record<string, Direction> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 const ARROWS: Record<Direction, string> = { up: "↑", down: "↓", left: "←", right: "→" };
@@ -74,6 +75,8 @@ export function TourGame() {
   // Turned the short way round: from facing right to facing down is a quarter turn, not three.
   const [facing, setFacing] = useState(0);
   const boardRef = useRef<HTMLDivElement>(null);
+  const camera = useCamera();
+  const area = useClearArea(boardRef);
 
   const at = trail[trail.length - 1];
   /** No more moves: the question is up, or the sum is done. */
@@ -270,9 +273,14 @@ export function TourGame() {
           facing={facing}
           glide={glide}
           still
+          // The camera on where the token started and where it is now, both in the clear part of the screen.
+          frame={[sum.a, at]}
+          area={area}
+          camera={camera.camera}
           label={`A hundred board, 1 to 100, ten to a row. The token started on ${sum.a} and is on ${at}.`}
         />
       </div>
+      <CameraPad control={camera} className="tour-camera" />
 
       {/* The guide: how to play at the start, then how each move went; quiet while the question is up and once it is solved. */}
       <Guide

@@ -127,7 +127,22 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .place-count-none { opacity: 0.45; }
 /* Balance: a scale with two trays, a dial in the middle and displays on its front. */
 .board-balance { display: flex; min-height: 0; }
+/* The camera's buttons: a cross of arrows, − and + above, the way back in the middle. */
+.camera-pad { display: grid; grid-template-columns: repeat(3, 2.25rem); grid-template-rows: repeat(3, 2.25rem); gap: 3px; padding: 4px; border-radius: 1.25rem; background: color-mix(in srgb, var(--surface) 85%, transparent); box-shadow: 0 2px 6px rgb(0 0 0 / 0.12); }
+.camera-pad button { border: 0; border-radius: 50%; background: var(--ground); font: inherit; font-size: 18px; font-weight: 900; color: var(--title); cursor: pointer; }
+.camera-pad button:disabled { opacity: 0.35; cursor: default; }
+.camera-down { grid-column: 2; }
+/* On the number tour and the times grid: at the left, halfway down, over the board. */
+.tour-camera { position: fixed; z-index: 3; left: max(2vw, env(safe-area-inset-left)); top: 50%; translate: 0 -50%; }
+/*
+ * The scale, zoomed in: dragged about inside its box. The 3D canvas reaches
+ * past the picture on every side; the box cuts that off, and stays a layer of
+ * its own at the bottom, so the 3D is drawn behind the rest of the page.
+ */
+.balance-view { position: relative; z-index: 0; isolation: isolate; flex: 1; min-width: 0; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; }
+.balance-view:active { cursor: grabbing; }
 .balance-scene { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
+.balance-camera { position: absolute; z-index: 1; top: var(--space-6); right: var(--space-6); }
 /* A tray rises and falls on screen and in 3D (--lift) together, as the needle (--spin) leans. */
 .balance-box { transition: transform 0.9s cubic-bezier(0.3, 1.3, 0.5, 1), --lift 0.9s cubic-bezier(0.3, 1.3, 0.5, 1); }
 .balance-piece { transition: transform 0.3s ease-out; }
@@ -353,6 +368,31 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .board-tour { display: flex; min-height: 0; flex: 1; touch-action: manipulation; }
 .board-reach { cursor: pointer; }
 .tour-scene { display: block; width: 100%; height: 100%; min-height: 0; }
+/*
+ * The number tour and the times grid: the board fills the whole screen,
+ * behind the title, the controls and the guide, which stand over it. Its 3D
+ * canvas reaches past the board's edges; the board cuts that off, so the page
+ * never scrolls.
+ */
+.game.tour .board-tour { position: fixed; inset: 0; z-index: 0; padding: 0; overflow: hidden; }
+.game.tour > header, .game.tour > .controls { position: relative; z-index: 1; }
+/*
+ * Over the board, see-through shades of the page's colour where things stand
+ * on it: along the top (the title), along the bottom, and in the bottom-right
+ * corner (the controls), fading out towards the middle. A tap goes through.
+ */
+.game.tour .board-tour::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  --shade: color-mix(in srgb, var(--ground) 55%, transparent);
+  background:
+    linear-gradient(to bottom, var(--shade), transparent 12%),
+    linear-gradient(to top, var(--shade), transparent 14%),
+    radial-gradient(ellipse 35% 60% at 100% 100%, var(--shade), transparent);
+}
 .tour-token { transition: transform 0.22s ease-out, --turn 0.25s ease-out; }
 .tour-pick { display: flex; gap: var(--space-6); }
 /* The question once the moves add up: over the column of controls, beside the board, which stays in sight. */
@@ -594,7 +634,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 /* The legend: a row of the pieces and what each is worth, at the top of the controls column. */
 /* As wide as the controls column; its height follows from its contents, which are sized from its width (see Legend). */
 .legend { display: block; flex: none; align-self: stretch; width: 100%; container-type: inline-size; }
-.legend-panel { display: grid; grid-auto-flow: column; align-items: end; background: var(--surface); }
+.legend-panel { display: grid; grid-auto-flow: column; justify-content: space-evenly; align-items: end; background: var(--surface); }
 .legend-cell { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
 .legend-cell > .live { width: 100%; }
 .legend-label { color: var(--ink); font-weight: 800; text-align: center; white-space: nowrap; }

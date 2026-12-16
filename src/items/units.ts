@@ -166,13 +166,21 @@ export function Positioning5StackedOn2Z(i: number, size: Size3D): Transform3D{
 }
 
 
-// stack item 3 along z and 3 high (a 3x3 wall), completing the wall before a new one starts further along x
+/** How the items of a pile are turned about the upright, bottom up, in degrees: the second and third a little either way, so each shows apart from the one under it. */
+const PILE_TURNS = [0, 5, -5]
+
+// stack item 3 along z and 3 high (a 3x3 wall), completing the wall before a new one starts further along x;
+// up a pile, each item turned a little (PILE_TURNS) about its own middle
 export function Positioning3By3ZY(i: number, size: Size3D): Transform3D{
 
     const x = Math.floor(i/9) * size.x
-    const y = Math.floor(i/3) % 3 * size.y
+    const layer = Math.floor(i/3) % 3
+    const y = layer * size.y
     const z = (i % 3) * size.z
-    return translate(OriginalMatrix, {x, y, z})
+    // Turned about the middle of its box: moved so the middle is on the origin, turned, and moved back to its place.
+    const middle = { x: size.x / 2, y: 0, z: size.z / 2 }
+    const turned = rotate(translate(OriginalMatrix, { x: -middle.x, y: 0, z: -middle.z }), "y", PILE_TURNS[layer])
+    return translate(turned, { x: x + middle.x, y, z: z + middle.z })
 }
 
 // line item up in rows of 10 along z, completing the row before a new one starts further along x

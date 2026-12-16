@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { BALANCE_TITLE } from "@/game/balance";
-import { biggestPlace, RANGES } from "@/game/ranges";
+import { BALANCE_RANGES, biggestPlace } from "@/game/ranges";
 import { DEFAULT_ITEM_SET as items } from "@/items";
 import { ArtView } from "@/components/art";
 import { Menu, MenuChoice } from "@/components/menu";
@@ -15,7 +15,7 @@ export default function BalanceRanges() {
       back={{ href: "/", label: "Games" }}
       footnote={items.footnote}
     >
-      {RANGES.map((range) => {
+      {BALANCE_RANGES.map((range) => {
         const place = biggestPlace(range);
         return (
           <MenuChoice

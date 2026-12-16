@@ -134,7 +134,7 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
         <NumberParts target={target} places={range.places} />
         {/* The tray in 3D: the pieces set out by rearrangeGroupItems, the camera fitted to the box round them. */}
         <div className={`tray tray-3d${solved ? " tray-solved" : ""}`} style={{ gridColumn: `2 / span ${range.places.length}` }} aria-label={`On the tray: ${range.places.map((p) => countLabel(names, p, tray[p])).join(", ")}`} role="img">
-          <StockScene items={items} counts={tray} />
+          <StockScene items={items} counts={tray} animate />
         </div>
         {range.places.map((place, i) => (
           <span key={place} className={`place-count${digits[place] === 0 ? " place-count-none" : ""}`} style={{ gridColumn: i + 2 }} aria-hidden="true">
