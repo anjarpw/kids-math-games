@@ -14,80 +14,15 @@ const BACK_TO_FRONT: readonly Place[] = ["hundreds", "tens", "ones"];
 
 export type Laid = { key: string; place: Place; x: number; y: number; lift: number };
 
-/* The key down the left: one of each piece, drawn at the same scale as the pile, with what it is worth. */
-const KEY_PAD = 20;
+/* The legend's labels: two lines under each piece, its name and then what it is worth. */
 const KEY_FONT = 26;
-const KEY_LINE = 40; // room for a label under its piece
-const KEY_GAP = 18;
-/** The label is two lines, the name and then what it is worth: room for the second. */
-const KEY_SECOND = KEY_FONT * 1.15;
+const KEY_SECOND = KEY_FONT * 1.15; // from the first line's baseline to the second's
 
 export const keyLabel = (items: ItemSet, place: Place) => `${items[place].name} = ${VALUE[place]}`;
 /** The label's two lines: "box", then "100". */
 const keyLines = (items: ItemSet, place: Place) => [items[place].name, String(VALUE[place])];
 /** How wide the label is, roughly, for bold text: its longer line. */
 const labelWidth = (items: ItemSet, place: Place) => Math.max(...keyLines(items, place).map((l) => l.length)) * KEY_FONT * 0.58;
-
-export function layKey(items: ItemSet, places: readonly Place[]) {
-  const shown = BACK_TO_FRONT.filter((p) => places.includes(p));
-  // Wide enough for the widest piece, and for its label (a rough width for bold text).
-  const inner = Math.max(...shown.map((p) => Math.max(items[p].size.width, labelWidth(items, p))));
-  const width = inner + 2 * KEY_PAD;
-  let top = MARGIN;
-  const entries = shown.map((place) => {
-    const { width: w, height: h } = items[place].size;
-    const entry = { place, x: KEY_PAD + (inner - w) / 2, y: top + KEY_PAD, label: top + KEY_PAD + h + KEY_LINE * 0.75 };
-    top += h + KEY_LINE + KEY_SECOND + KEY_GAP;
-    return entry;
-  });
-  return { entries, width, height: top - KEY_GAP + 2 * KEY_PAD + MARGIN, inner };
-}
-
-/** The key in a row: the pieces side by side, standing on one line, each with its label under it. */
-export function layKeyRow(items: ItemSet, places: readonly Place[]): KeyLayout {
-  const shown = BACK_TO_FRONT.filter((p) => places.includes(p));
-  const tallest = Math.max(...shown.map((p) => items[p].size.height));
-  let x = KEY_PAD;
-  const entries = shown.map((place) => {
-    const { width: w, height: h } = items[place].size;
-    const room = Math.max(w, labelWidth(items, place));
-    const entry = { place, x: x + (room - w) / 2, y: MARGIN + KEY_PAD + tallest - h, label: MARGIN + KEY_PAD + tallest + KEY_LINE * 0.75, labelX: x + room / 2 };
-    x += room + KEY_GAP * 2;
-    return entry;
-  });
-  return { entries, width: x - KEY_GAP * 2 + KEY_PAD, height: MARGIN + 2 * KEY_PAD + tallest + KEY_LINE + KEY_SECOND + MARGIN };
-}
-
-type KeyLayout = { entries: { place: Place; x: number; y: number; label: number; labelX?: number }[]; width: number; height: number };
-
-/**
- * The key: one of each kind of piece, at the same scale as the pile, and what
- * it is worth. A bar or a box changes back and forth into the ten pieces it is
- * made of. Its top-left corner is at (0, 0).
- */
-export function TableKey({ items, keyLayout: key }: { items: ItemSet; keyLayout: KeyLayout }) {
-  return (
-    <g className="table-key">
-      <rect x={KEY_PAD / 2} y={MARGIN} width={key.width - KEY_PAD} height={key.height - 2 * MARGIN} rx={24} className="table-key-panel" />
-      {key.entries.map(({ place, x, y, label, labelX }) => {
-        const { componentRef: Piece } = items[place];
-        const smaller = SMALLER[place];
-        return (
-          <g key={place} data-group={`key-${place}`} data-room={`${x} ${y} ${items[place].size.width} ${items[place].size.height}`}>
-            <g transform={`translate(${x} ${y})`}>{smaller ? <Breakdown whole={items[place]} part={items[smaller]} /> : <Piece />}</g>
-            <text x={labelX ?? key.width / 2} y={label} textAnchor="middle" fontSize={KEY_FONT} className="table-key-label">
-              {keyLines(items, place).map((line, i) => (
-                <tspan key={i} x={labelX ?? key.width / 2} dy={i ? KEY_SECOND : 0}>
-                  {line}
-                </tspan>
-              ))}
-            </text>
-          </g>
-        );
-      })}
-    </g>
-  );
-}
 
 /**
  * Lays the pieces for `target` out on a table top `width` wide, as the
@@ -202,35 +137,80 @@ export function TableScene({ items, target, places, max }: { items: ItemSet; tar
   );
 }
 
+/*
+ * The legend's grid, which is not drawn: a column for each kind of piece, as
+ * wide as its piece or its label, whichever is wider; a row for the pieces,
+ * which stand on its bottom line, and under it a row for their labels. The
+ * white panel goes round it.
+ */
+const GRID = {
+  /** Room inside the panel round the grid; more above the pieces, about 20px on a tablet. */
+  pad: { top: 51, side: 10, bottom: 24 },
+  columnGap: 36,
+  rowGap: 8,
+  /** The label row: the first line's letters, down to the second's baseline, and room for its tails. */
+  labelRow: KEY_FONT * 0.85 + KEY_SECOND + KEY_FONT * 0.25,
+};
+/** The panel is at least this many times as wide as it is tall: with few kinds the grid sits in the middle of a wider panel, so the legend stays short. */
+const LEGEND_SHAPE = 1.8;
+
+/** The legend's grid for `places`, biggest piece first: each column's left edge and width, the piece row's height, and the panel's size. */
+function layLegend(items: ItemSet, places: readonly Place[]) {
+  const shown = BACK_TO_FRONT.filter((p) => places.includes(p));
+  const widths = shown.map((p) => Math.max(items[p].size.width, labelWidth(items, p)));
+  const pieceRow = Math.max(...shown.map((p) => items[p].size.height));
+  const gridWidth = widths.reduce((sum, w) => sum + w, 0) + GRID.columnGap * (shown.length - 1);
+  const height = GRID.pad.top + pieceRow + GRID.rowGap + GRID.labelRow + GRID.pad.bottom;
+  const width = Math.max(gridWidth + 2 * GRID.pad.side, height * LEGEND_SHAPE);
+  let left = (width - gridWidth) / 2;
+  const columns = shown.map((place, i) => {
+    const column = { place, left, width: widths[i] };
+    left += widths[i] + GRID.columnGap;
+    return column;
+  });
+  return { columns, pieceRow, width, height };
+}
+
 /**
  * The legend, as the balance has it: one of each kind of piece in a row, each
  * with what it is worth under it, a bar or a box turning into the ten it is
  * made of and back. For the top of a game's board.
  */
-/** Extra room in the legend's panel above its pieces, in the picture's units: about 20px on a tablet. */
-const LEGEND_TOP = 31;
-/** The legend is at least this many times as wide as it is tall. */
-const LEGEND_SHAPE = 1.8;
-
 export function Legend({ items, places }: { items: ItemSet; places: readonly Place[] }) {
-  const laid = useMemo(() => layKeyRow(items, places), [items, places]);
-  // With few kinds, the row is widened, its pieces in the middle, so the legend keeps a low shape and stays short.
-  const tall = laid.height - 2 * MARGIN + LEGEND_TOP;
-  const wide = Math.max(laid.width - KEY_PAD, tall * LEGEND_SHAPE);
-  const shift = (wide - (laid.width - KEY_PAD)) / 2;
-  const key = { ...laid, width: wide + KEY_PAD, entries: laid.entries.map((e) => ({ ...e, x: e.x + shift, labelX: (e.labelX ?? 0) + shift })) };
+  const { columns, pieceRow, width, height } = useMemo(() => layLegend(items, places), [items, places]);
+  const labelTop = GRID.pad.top + pieceRow + GRID.rowGap;
   return (
     <LiveSvg
       className="legend"
-      // Cropped to the white panel, so its edges line up with the controls beside it.
-      viewBox={`${KEY_PAD / 2} ${MARGIN - LEGEND_TOP} ${key.width - KEY_PAD} ${key.height - 2 * MARGIN + LEGEND_TOP}`}
+      // Its camera is fixed: it does not swing with the mouse, on any page.
+      data-still=""
+      // Just the white panel, so its edges line up with the controls beside it.
+      viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="xMinYMid meet"
       role="img"
-      aria-label={`Key: ${key.entries.map((e) => `one ${keyLabel(items, e.place)}`).join(", ")}.`}
+      aria-label={`Key: ${columns.map((c) => `one ${keyLabel(items, c.place)}`).join(", ")}.`}
     >
-      {/* More room above the pieces: the panel, grown upward; the key's own panel lies over its lower part. */}
-      <rect x={KEY_PAD / 2} y={MARGIN - LEGEND_TOP} width={key.width - KEY_PAD} height={key.height - 2 * MARGIN + LEGEND_TOP} rx={24} className="table-key-panel" />
-      <TableKey items={items} keyLayout={key} />
+      <rect width={width} height={height} rx={24} className="table-key-panel" />
+      {columns.map(({ place, left, width: w }) => {
+        const { componentRef: Piece, size } = items[place];
+        const smaller = SMALLER[place];
+        // The piece in the middle of its column, standing on the piece row's bottom line; its label in the middle under it.
+        const x = left + (w - size.width) / 2;
+        const y = GRID.pad.top + pieceRow - size.height;
+        const middle = left + w / 2;
+        return (
+          <g key={place} data-group={`key-${place}`} data-room={`${x} ${y} ${size.width} ${size.height}`}>
+            <g transform={`translate(${x} ${y})`}>{smaller ? <Breakdown whole={items[place]} part={items[smaller]} /> : <Piece />}</g>
+            <text x={middle} y={labelTop + KEY_FONT * 0.85} textAnchor="middle" fontSize={KEY_FONT} className="table-key-label">
+              {keyLines(items, place).map((line, i) => (
+                <tspan key={i} x={middle} dy={i ? KEY_SECOND : 0}>
+                  {line}
+                </tspan>
+              ))}
+            </text>
+          </g>
+        );
+      })}
     </LiveSvg>
   );
 }

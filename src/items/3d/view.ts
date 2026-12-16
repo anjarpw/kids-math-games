@@ -17,6 +17,7 @@ import {
   Vector3,
   WebGLRenderer,
   type Material,
+  type Object3D,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { COS, isInside, isWrapper, paint, project, type Rect } from "./core";
@@ -162,6 +163,22 @@ function prepare(id: string): Ready {
   r = { holder, parts, hasWrapper: parts.some((p) => p.wrapper), bounds, outline: outlineOf(solid) };
   ready.set(id, r);
   return r;
+}
+
+const templates = new Map<string, Group>();
+/**
+ * A piece's model, to copy into a scene of one's own (with clone): its meshes
+ * merged by material, as drawn here, leaving out what shows only on hover.
+ * Copies share its geometry and materials.
+ */
+export function modelTemplate(id: string): Group {
+  let t = templates.get(id);
+  if (!t) {
+    t = new Group();
+    for (const part of prepare(id).parts) if (!part.inside) t.add(new Mesh(part.mesh.geometry, part.material));
+    templates.set(id, t);
+  }
+  return t;
 }
 
 /** Whether a piece has packaging that can come off. */
@@ -328,7 +345,7 @@ export function hitIn(seen: Seen, placed: Placed[], x: number, y: number, accept
   return best;
 }
 
-export function drawGroup(placed: Placed[], floor: Slab | null, frame: Rect, box: { x: number; y: number; width: number; height: number }, turn: Turn, fit: Rect = frame): Seen | null {
+export function drawGroup(placed: Placed[], floor: Slab | null, frame: Rect, box: PixelBox, turn: Turn, fit: Rect = frame): Seen | null {
   const gl = renderer!;
   const s = scene!;
   if (!placed.length && !floor) return null;
@@ -376,10 +393,7 @@ export function drawGroup(placed: Placed[], floor: Slab | null, frame: Rect, box
   );
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 
-  gl.setScissorTest(true);
-  gl.setViewport(box.x, box.y, box.width, box.height);
-  gl.setScissor(box.x, box.y, box.width, box.height);
-  gl.clearDepth();
+  drawInto(box);
   if (floor) {
     slab.scale.set(floor.u1 - floor.u0, floor.edge, floor.v1 - floor.v0);
     slab.position.set((floor.u0 + floor.u1) / 2, -floor.edge / 2, (floor.v0 + floor.v1) / 2);
@@ -387,20 +401,104 @@ export function drawGroup(placed: Placed[], floor: Slab | null, frame: Rect, box
     gl.render(s, camera);
     s.remove(slab);
   }
-  // One piece at a time; the depth buffer keeps them in front of and behind each other.
-  placed.forEach((p, i) => {
-    const r = ready[i];
-    r.holder.position.set(p.u, p.lift ?? 0, p.v);
-    standing(p, r.holder.quaternion);
-    const opacity = p.opacity ?? 1;
-    r.holder.scale.setScalar(p.scale);
-    for (const part of r.parts) {
-      part.mesh.visible = part.inside ? p.wrapper === "hide" : !(part.wrapper && (p.wrapper === "hide" || p.wrapper === "base"));
-      part.mesh.material = p.wrapper === "only" && !part.wrapper ? depthOnly : opacity < 1 ? fade(part.material, opacity) : part.material;
+  placed.forEach((p, i) => drawPiece(p, ready[i]));
+  return { projection: camera.projectionMatrix.clone(), world: camera.matrixWorld.clone() };
+}
+
+/** Pixels in the shared canvas, from its bottom-left corner. */
+type PixelBox = { x: number; y: number; width: number; height: number };
+
+/** Draws from here on only into `box`, over what is there: a fresh depth buffer for it. */
+function drawInto(box: PixelBox) {
+  const gl = renderer!;
+  gl.setScissorTest(true);
+  gl.setViewport(box.x, box.y, box.width, box.height);
+  gl.setScissor(box.x, box.y, box.width, box.height);
+  gl.clearDepth();
+}
+
+/**
+ * Draws one piece with the camera as it is. One piece at a time; the depth
+ * buffer keeps them in front of and behind each other.
+ */
+function drawPiece(p: Placed, r = prepare(p.id)) {
+  const s = scene!;
+  r.holder.position.set(p.u, p.lift ?? 0, p.v);
+  standing(p, r.holder.quaternion);
+  r.holder.scale.setScalar(p.scale);
+  const opacity = p.opacity ?? 1;
+  for (const part of r.parts) {
+    part.mesh.visible = part.inside ? p.wrapper === "hide" : !(part.wrapper && (p.wrapper === "hide" || p.wrapper === "base"));
+    part.mesh.material = p.wrapper === "only" && !part.wrapper ? depthOnly : opacity < 1 ? fade(part.material, opacity) : part.material;
+  }
+  s.add(r.holder);
+  renderer!.render(s, camera);
+  s.remove(r.holder);
+}
+
+/** The camera's angle of view, top to bottom, when it frames a box (drawFitted). */
+const FIT_FOV = 30;
+/** How much of the picture the pieces fill, in whichever direction they reach its edges first. */
+const FIT_FILL = 0.95;
+
+/**
+ * Draws a scene of one's own (`root`, with everything in it) into the shared
+ * canvas, in `box`, with a fixed camera that never follows the pointer: it
+ * looks at the middle of `bounds` from the usual angle (45° round, 45° down),
+ * and its picture is framed on what is drawn (every vertex of every visible
+ * mesh, as seen from there) so the pieces fill FIT_FILL of it across or up,
+ * whichever they reach first, in the middle. So it zooms in and out as the
+ * pieces change.
+ */
+export function drawFitted(root: Object3D, bounds: Box3, box: PixelBox): Seen | null {
+  if (bounds.isEmpty()) return null;
+
+  // Standing back along the usual angle from the middle of the box, far enough for a gentle perspective.
+  const center = bounds.getCenter(new Vector3());
+  const back = new Vector3(Math.cos(ELEVATION) * Math.cos(Math.PI / 4), Math.sin(ELEVATION), Math.cos(ELEVATION) * Math.sin(Math.PI / 4)).normalize();
+  const tanFov = Math.tan(((FIT_FOV / 2) * Math.PI) / 180);
+  const distance = bounds.getSize(new Vector3()).length() / 2 / tanFov;
+  camera.position.copy(back).multiplyScalar(distance).add(center);
+  camera.up.copy(UP);
+  camera.lookAt(center);
+  camera.updateMatrixWorld();
+
+  // Every visible vertex, as the camera sees it: how far across and up it is for each unit ahead.
+  const view = camera.matrixWorldInverse;
+  root.updateMatrixWorld(true);
+  let [x0, x1, y0, y1, nearest, farthest] = [Infinity, -Infinity, Infinity, -Infinity, Infinity, 0];
+  const v = new Vector3();
+  const m = new Matrix4();
+  root.traverseVisible((o) => {
+    if (!(o instanceof Mesh)) return;
+    const position = o.geometry.getAttribute("position");
+    m.multiplyMatrices(view, o.matrixWorld);
+    for (let k = 0; k < position.count; k++) {
+      v.fromBufferAttribute(position, k).applyMatrix4(m);
+      const ahead = -v.z;
+      if (ahead <= 0) continue;
+      x0 = Math.min(x0, v.x / ahead);
+      x1 = Math.max(x1, v.x / ahead);
+      y0 = Math.min(y0, v.y / ahead);
+      y1 = Math.max(y1, v.y / ahead);
+      nearest = Math.min(nearest, ahead);
+      farthest = Math.max(farthest, ahead);
     }
-    s.add(r.holder);
-    gl.render(s, camera);
-    s.remove(r.holder);
   });
+  if (x1 < x0) return null;
+
+  // A picture box round them, the picture's shape, with the pieces filling FIT_FILL of it the way they reach first, centred.
+  const aspect = box.width / box.height;
+  const half = Math.max((y1 - y0) / 2, (x1 - x0) / 2 / aspect) / FIT_FILL;
+  const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
+  const near = Math.max(1, nearest * 0.9);
+  camera.projectionMatrix.makePerspective((cx - half * aspect) * near, (cx + half * aspect) * near, (cy + half) * near, (cy - half) * near, near, farthest * 1.1);
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+
+  drawInto(box);
+  const s = scene!;
+  s.add(root);
+  renderer!.render(s, camera);
+  s.remove(root);
   return { projection: camera.projectionMatrix.clone(), world: camera.matrixWorld.clone() };
 }

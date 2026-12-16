@@ -98,7 +98,8 @@ export function AdditionGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
   });
 
   return (
-    <main className="game play">
+    // data-still: the 3D camera stays at rest, not swinging with the mouse.
+    <main className="game play" data-still>
       <header>
         <GameNav game="addition" />
         <h1 className="title">Add the {items.subject}</h1>

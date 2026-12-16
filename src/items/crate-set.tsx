@@ -1,5 +1,5 @@
 import { assemble } from "./assemble";
-import type { CrateKit3D } from "./3d/crate";
+import { stackFoot, type CrateKit3D } from "./3d/crate";
 import { PieceImage } from "./3d/piece-image";
 import { modelBox, modelRect } from "./3d/registry";
 import { COS, SIN, floorGrid, pos } from "./iso";
@@ -37,7 +37,7 @@ const byScreen = (a: PiecePosition, b: PiecePosition) => Math.round(a.y / 8) - M
 export function crateSet(meta: CrateMeta, kit: CrateKit3D): ItemSet {
   const { thing, tray, stack } = kit;
   const { u: U, v: V, rim: TH } = tray;
-  const colV = stack.cols * V;
+  const foot = stackFoot(kit);
   const id = (place: Place) => `${meta.id}/${place}`;
 
   // Where each picture lies, from its model's origin: the middle of a thing's
@@ -60,8 +60,8 @@ export function crateSet(meta: CrateMeta, kit: CrateKit3D): ItemSet {
   const cells = Array.from({ length: stack.cols }, (_, c) => Array.from({ length: stack.layers }, (_, l) => ({ c, l }))).flat();
   const TRAYS_IN_STACK: PiecePosition[] = cells
     .map(({ c, l }) => ({
-      x: (T.x - c * V * COS - K.x) * S,
-      y: (T.y + c * V * SIN - l * stack.layer - K.y) * S,
+      x: (T.x + c * (foot.du - foot.dv) * COS - K.x) * S,
+      y: (T.y + c * (foot.du + foot.dv) * SIN - l * stack.layer - K.y) * S,
       scale: 1,
       lift: l * stack.layer * S,
     }))
@@ -76,7 +76,7 @@ export function crateSet(meta: CrateMeta, kit: CrateKit3D): ItemSet {
   const trayTall = modelBox(id("tens")).max.y * S;
   const ONES = floorGrid(5, { size: onesBox, offset: { x: R.x, y: R.y + cell / 2 }, foot: { u: cell, v: cell }, height: -R.y }, pack.onesGap);
   const TRAYS = floorGrid(pack.across, { size: trayBox, offset: { x: T.x * S, y: T.y * S }, foot: { u: U * S, v: V * S }, height: stack.trayHeight * S }, 8, { count: pack.pile, lift: trayTall });
-  const STACKS = floorGrid(3, { size: stackBox, offset: { x: K.x * S, y: K.y * S }, foot: { u: U * S, v: colV * S }, height: -K.y * S }, 36);
+  const STACKS = floorGrid(3, { size: stackBox, offset: { x: K.x * S, y: K.y * S }, foot: { u: foot.u * S, v: foot.v * S }, height: -K.y * S }, 36);
 
   return {
     id: meta.id,

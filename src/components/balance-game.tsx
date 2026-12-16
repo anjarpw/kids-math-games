@@ -96,7 +96,8 @@ export function BalanceGame({ rangeId, items: chosen }: { rangeId: RangeId; item
   }
 
   return (
-    <main className="game play">
+    // data-still: the 3D camera stays at rest, not swinging with the mouse.
+    <main className="game play" data-still>
       <header>
         <GameNav game="balance" />
         <h1 className="title">{BALANCE_TITLE}</h1>

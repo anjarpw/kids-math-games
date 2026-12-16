@@ -1,6 +1,6 @@
 import { ConeGeometry, CylinderGeometry, LatheGeometry, Mesh, Vector2 } from "three";
 import { at, block, frontLabel, group, paint, wrapper } from "./core";
-import { crateModels, gridSlots, type CrateKit3D } from "./crate";
+import { crateModels, gridSlotsAlongV, type CrateKit3D } from "./crate";
 
 export const EGG_CELL = 27;
 const EGG_HEIGHT = 26;
@@ -18,16 +18,17 @@ function egg() {
   return new Mesh(new LatheGeometry(points, 18), paint("#fbf1df", { rough: 0.55 }));
 }
 
-/* The carton: grey paper pulp, a cup for each egg, and no lid. */
+/* The carton: grey paper pulp, a cup for each egg, and no lid. It lies along v: two eggs across, five along. */
 const PULP = paint("#6b5e47", { rough: 1 });
 const CARTON_RIM = 6;
-const U = 5 * EGG_CELL;
-const V = 2 * EGG_CELL;
+const U = 2 * EGG_CELL;
+const V = 5 * EGG_CELL;
+const SLOTS = gridSlotsAlongV(EGG_CELL);
 
 function carton() {
-  const cups = gridSlots(EGG_CELL).map((s) => at(new Mesh(new CylinderGeometry(12, 10, 8, 16), PULP), s.u, s.v, CARTON_RIM + 4));
+  const cups = SLOTS.map((s) => at(new Mesh(new CylinderGeometry(12, 10, 8, 16), PULP), s.u, s.v, CARTON_RIM + 4));
   // The pointed posts between the cups.
-  const posts = [1, 2, 3, 4].map((k) => at(new Mesh(new ConeGeometry(4.5, 14, 16), PULP), k * EGG_CELL, EGG_CELL, CARTON_RIM + 7));
+  const posts = [1, 2, 3, 4].map((k) => at(new Mesh(new ConeGeometry(4.5, 14, 16), PULP), EGG_CELL, k * EGG_CELL, CARTON_RIM + 7));
   return group(block(0, U, 0, V, 0, CARTON_RIM, PULP), ...cups, ...posts);
 }
 
@@ -64,8 +65,9 @@ function crate(u: number, v: number, z: number) {
 
 export const EGG_KIT: CrateKit3D = {
   thing: { build: egg, cell: EGG_CELL },
-  tray: { u: U, v: V, rim: CARTON_RIM, slots: gridSlots(EGG_CELL), build: carton },
-  stack: { cols: 2, layers: 5, layer: 34, trayHeight: CARTON_RIM + EGG_HEIGHT, build: crate },
+  tray: { u: U, v: V, rim: CARTON_RIM, slots: SLOTS, build: carton },
+  // The two columns of cartons side by side across them (along u): the crate lies along v too.
+  stack: { cols: 2, colsAlong: "u", layers: 5, layer: 34, trayHeight: CARTON_RIM + EGG_HEIGHT, build: crate },
 };
 
 export const eggModels = crateModels(EGG_KIT);

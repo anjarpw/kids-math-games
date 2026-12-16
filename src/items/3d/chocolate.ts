@@ -44,16 +44,16 @@ export function chunk() {
   return group(block(0, CHOC_CELL, 0, CHOC_CELL, 0, CHUNK_HEIGHT - 4, CHOC), square(0, 0, CHUNK_HEIGHT - 4));
 }
 
-/** A bar of five by two squares, lying at height z. */
+/** A bar of two by five squares, lying along v, at height z. */
 function bareBar(z = 0) {
-  const squares = Array.from({ length: 10 }, (_, i) => square((i % 5) * CHOC_CELL, Math.floor(i / 5) * CHOC_CELL, z + BAR_HEIGHT - 4));
-  return group(block(0, 5 * CHOC_CELL, 0, 2 * CHOC_CELL, z, z + BAR_HEIGHT - 4, CHOC), ...squares);
+  const squares = Array.from({ length: 10 }, (_, i) => square(Math.floor(i / 5) * CHOC_CELL, (i % 5) * CHOC_CELL, z + BAR_HEIGHT - 4));
+  return group(block(0, 2 * CHOC_CELL, 0, 5 * CHOC_CELL, z, z + BAR_HEIGHT - 4, CHOC), ...squares);
 }
 
-/** A thin flap of foil peeled up from the torn edge. */
+/** A thin flap of foil peeled up from the torn edge, which runs across the bar (along u). */
 function peel(u: number, v: number, z: number) {
   const g = new BufferGeometry();
-  g.setAttribute("position", new Float32BufferAttribute([0, 0, 0, 12, 5, 6, 14, 6, 20, 6, 2, 26, 0, 0, 22].map((n, i) => n + [u, z, v][i % 3]), 3));
+  g.setAttribute("position", new Float32BufferAttribute([0, 0, 0, 6, 5, 12, 20, 6, 14, 26, 2, 6, 22, 0, 0].map((n, i) => n + [u, z, v][i % 3]), 3));
   g.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4]);
   g.computeVertexNormals();
   return new Mesh(g, PEEL);
@@ -64,32 +64,34 @@ function peel(u: number, v: number, z: number) {
  * paper sleeve with a yellow band over the back. It comes off on hover.
  */
 function barWrapper(z = 0) {
-  const torn = 3 * CHOC_CELL + 6; // the foil ends here, leaving the front chunks bare
-  const v1 = 2 * CHOC_CELL;
+  const torn = 3 * CHOC_CELL + 6; // along the bar, the foil ends here, leaving the front chunks bare
+  const u1 = 2 * CHOC_CELL; // across the bar
   return wrapper(
     group(
-      block(-1, torn, -1, v1 + 1, z, z + BAR_HEIGHT + 1, FOIL),
-      peel(torn, 5, z + BAR_HEIGHT + 1),
-      block(-2, 2 * CHOC_CELL, -2, v1 + 2, z, z + BAR_HEIGHT + 2, SLEEVE),
-      block(CHOC_CELL - 6, CHOC_CELL + 6, -2.3, v1 + 2.3, z - 0.3, z + BAR_HEIGHT + 2.3, BAND),
+      block(-1, u1 + 1, -1, torn, z, z + BAR_HEIGHT + 1, FOIL),
+      peel(5, torn, z + BAR_HEIGHT + 1),
+      block(-2, u1 + 2, -2, 2 * CHOC_CELL, z, z + BAR_HEIGHT + 2, SLEEVE),
+      block(-2.3, u1 + 2.3, CHOC_CELL - 6, CHOC_CELL + 6, z - 0.3, z + BAR_HEIGHT + 2.3, BAND),
     ),
   );
 }
 
-/** A bar, half unwrapped. Its back corner is at (0, 0, 0). */
+/** A bar, half unwrapped, lying along v: two squares across, five along. Its back corner is at (0, 0, 0). */
 export function bar() {
   return group(bareBar(), barWrapper());
 }
 
-/** Red paper wrapped tightly round the bottom nine bars of a box, tied with a ribbon both ways. */
+/** Red paper wrapped tightly round all ten bars of a box, tied with a ribbon both ways. */
 function boxPaper() {
-  const [u0, u1, v0, v1, z0] = [-2, 5 * CHOC_CELL + 2, -2, 2 * CHOC_CELL + 2, -1];
-  const z1 = 8 * LAYER + BAR_HEIGHT + 1;
-  const mu = (5 * CHOC_CELL) / 2;
-  const mv = CHOC_CELL;
+  const [u0, u1, v0, v1, z0] = [-2, 2 * CHOC_CELL + 2, -2, 5 * CHOC_CELL + 2, -1];
+  // Over the top bar's almond bits too, which stand a little above it.
+  const z1 = 9 * LAYER + BAR_HEIGHT + 3;
+  // The middle across the bars, and along them.
+  const mu = CHOC_CELL;
+  const mv = (5 * CHOC_CELL) / 2;
   const half = 7;
-  // A line between each pair of bars, so the paper shows nine stacked inside.
-  const lines = Array.from({ length: 8 }, (_, i) => {
+  // A line between each pair of bars, so the paper shows ten stacked inside.
+  const lines = Array.from({ length: 9 }, (_, i) => {
     const z = (i + 1) * LAYER - (LAYER - BAR_HEIGHT) / 2;
     return block(u0 - 0.2, u1 + 0.2, v0 - 0.2, v1 + 0.2, z - 0.8, z + 0.8, SLEEVE_LINE);
   });
@@ -103,10 +105,10 @@ function boxPaper() {
   );
 }
 
-/** A box: ten bars piled up, nine wrapped in red paper and a half-wrapped one on top. */
+/** A box: ten bars piled up, all wrapped together in red paper. */
 export function box() {
   const bars = Array.from({ length: 10 }, (_, i) => bareBar(i * LAYER));
-  return group(...bars, boxPaper(), barWrapper(9 * LAYER));
+  return group(...bars, boxPaper());
 }
 
 export const chocolateModels = { ones: chunk, tens: bar, hundreds: box };

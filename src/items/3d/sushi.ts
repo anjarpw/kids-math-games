@@ -79,7 +79,7 @@ function roll() {
   return group(block(0, U, 0, V, 0, MAT, [edge, edge, matTop, edge, edge, edge]), ...slots.map((s, n) => lyingSlice(s.u, s.v, (n * 47) % 360)));
 }
 
-/** The bento box's lid, from above: red lacquer, a gold rim, "100x" and a fish. Drawn w (along u) by h (along v). */
+/** The bento box's lid, from above: red lacquer, a gold rim, "100x" and a sushi roll with chopsticks. Drawn w (along u) by h (along v). */
 function drawLid(w: number, h: number) {
   return (ctx: CanvasRenderingContext2D) => {
     ctx.fillStyle = "#b8262b";
@@ -93,42 +93,75 @@ function drawLid(w: number, h: number) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("100x", w / 2, h * 0.3);
-    // A fish below: a body, a tail, an eye and a fin.
+    // A sushi roll below, its cut end to the left, and chopsticks over it.
     const cx = w / 2;
-    const cy = h * 0.68;
+    const cy = h * 0.72;
     const L = w * 0.3;
-    ctx.fillStyle = "#ff8757";
+    const ry = L * 0.32; // half the log's height
+    const rx = ry * 0.55; // its round ends, seen at a slant
+    const left = cx - L * 0.95;
+    const right = cx + L * 0.75;
+    // The log: seaweed, rounded at the far end, a sheen along its top and lines where it is cut.
+    ctx.fillStyle = "#22382b";
     ctx.beginPath();
-    ctx.ellipse(cx - L * 0.15, cy, L, L * 0.48, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(cx + L * 0.7, cy);
-    ctx.lineTo(cx + L * 1.35, cy - L * 0.5);
-    ctx.lineTo(cx + L * 1.35, cy + L * 0.5);
+    ctx.ellipse(right, cy, rx, ry, 0, -Math.PI / 2, Math.PI / 2);
+    ctx.lineTo(left, cy + ry);
+    ctx.lineTo(left, cy - ry);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = "#ffb48f";
-    ctx.beginPath();
-    ctx.moveTo(cx - L * 0.2, cy - L * 0.4);
-    ctx.lineTo(cx + L * 0.25, cy - L * 0.75);
-    ctx.lineTo(cx + L * 0.3, cy - L * 0.3);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "#fff6e0";
-    ctx.lineWidth = 1.6;
-    for (const dx of [0.05, 0.3]) {
+    ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+    ctx.fillRect(left, cy - ry * 0.7, right - left, ry * 0.22);
+    ctx.strokeStyle = "#3d5e47";
+    ctx.lineWidth = 1;
+    for (let k = 1; k < 5; k++) {
+      const x = left + (k * (right - left)) / 5;
       ctx.beginPath();
-      ctx.arc(cx + L * dx - L * 0.6, cy, L * 0.32, -0.9, 0.9);
+      ctx.moveTo(x, cy - ry);
+      ctx.lineTo(x, cy + ry);
       ctx.stroke();
     }
-    ctx.fillStyle = "#fff6e0";
-    ctx.beginPath();
-    ctx.arc(cx - L * 0.8, cy - L * 0.1, L * 0.11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#1d1d22";
-    ctx.beginPath();
-    ctx.arc(cx - L * 0.8, cy - L * 0.1, L * 0.055, 0, Math.PI * 2);
-    ctx.fill();
+    // The cut end: a ring of seaweed, rice, and salmon, cucumber and avocado in the middle.
+    const oval = (x: number, y: number, a: number, b: number, colour: string) => {
+      ctx.fillStyle = colour;
+      ctx.beginPath();
+      ctx.ellipse(x, y, a, b, 0, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    oval(left, cy, rx, ry, "#22382b");
+    oval(left, cy, rx * 0.82, ry * 0.86, "#fbf7ee");
+    oval(left, cy, rx * 0.4, ry * 0.4, "#ff8757");
+    oval(left + rx * 0.3, cy - ry * 0.55, rx * 0.2, ry * 0.15, "#6fbf4a");
+    oval(left - rx * 0.25, cy + ry * 0.55, rx * 0.2, ry * 0.15, "#c8d96a");
+    // A pair of chopsticks, thick at the back and thin at the tips, which close in on the roll.
+    const stick = (x0: number, y0: number, x1: number, y1: number) => {
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      const nx = -(y1 - y0) / len;
+      const ny = (x1 - x0) / len;
+      const at = (t: number) => {
+        const half = L * (0.042 - 0.024 * t);
+        return { x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t, dx: nx * half, dy: ny * half };
+      };
+      const piece = (t0: number, t1: number, colour: string) => {
+        const a = at(t0);
+        const b = at(t1);
+        ctx.fillStyle = colour;
+        ctx.beginPath();
+        ctx.moveTo(a.x + a.dx, a.y + a.dy);
+        ctx.lineTo(b.x + b.dx, b.y + b.dy);
+        ctx.lineTo(b.x - b.dx, b.y - b.dy);
+        ctx.lineTo(a.x - a.dx, a.y - a.dy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "#7a4a22";
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      };
+      piece(0, 1, "#ecc98e");
+      piece(0, 0.22, "#8a4b24");
+    };
+    const top = cy - ry;
+    stick(cx + L * 1.35, top - L * 0.3, cx - L * 0.4, top - L * 0.05);
+    stick(cx + L * 1.4, top - L * 0.1, cx - L * 0.35, top + L * 0.02);
   };
 }
 
@@ -153,10 +186,25 @@ function bento(u: number, v: number, z: number) {
   );
 }
 
+/*
+ * The roll is drawn above lying along u; it stands turned a quarter round
+ * (about the upright line, +v towards +u), so it lies along v, a line of ten
+ * slices, and moved U along v to have its back corner on (0, 0, 0) again. A
+ * point (u, v) of it goes to (v, U - u).
+ */
+const TURNED_SLOTS: Slot[] = slots.map((s) => ({ u: s.v, v: U - s.u }));
+function turnedRoll() {
+  const r = roll();
+  r.rotation.y = Math.PI / 2;
+  r.position.z = U;
+  return group(r);
+}
+
 export const SUSHI_KIT: CrateKit3D = {
   thing: { build: slice, cell: SUSHI_CELL },
-  tray: { u: U, v: V, rim: MAT, slots, build: roll, holdsOwn: true },
-  stack: { cols: 10, layers: 1, layer: MAT + 2 * R, trayHeight: MAT + 2 * R, build: bento },
+  tray: { u: V, v: U, rim: MAT, slots: TURNED_SLOTS, build: turnedRoll, holdsOwn: true },
+  // The ten rolls side by side across them (along u): the bento lies the same way.
+  stack: { cols: 10, colsAlong: "u", layers: 1, layer: MAT + 2 * R, trayHeight: MAT + 2 * R, build: bento },
 };
 
 export const sushiModels = crateModels(SUSHI_KIT);

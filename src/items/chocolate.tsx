@@ -32,7 +32,7 @@ const Box = () => <PieceImage id="chocolate/hundreds" scale={BAR_SCALE} />;
  */
 
 /** Ten chunks in a bar's five-by-two grid. */
-const CHUNKS_IN_BAR: PiecePosition[] = Array.from({ length: 10 }, (_, i) => ({ u: (i % 5) * CELL, v: Math.floor(i / 5) * CELL }))
+const CHUNKS_IN_BAR: PiecePosition[] = Array.from({ length: 10 }, (_, i) => ({ u: Math.floor(i / 5) * CELL, v: (i % 5) * CELL }))
   .sort((a, b) => a.u - b.u || a.v - b.v) // from the top-left end of the bar
   .map(({ u, v }) => ({
     x: (CHUNK.x + (u - v) * COS - BAR.x) * BAR_SCALE,
@@ -50,7 +50,7 @@ const BARS_IN_BOX: PiecePosition[] = Array.from({ length: 10 }, (_, i) => ({
 
 // Chunks close together, nearly touching; bars piled three high.
 const CHUNKS = floorGrid(5, { size: CHUNK_SIZE, offset: CHUNK, foot: { u: CELL, v: CELL }, height: CHUNK_HEIGHT }, 1);
-const BAR_FOOT = { u: 5 * CELL * BAR_SCALE, v: 2 * CELL * BAR_SCALE };
+const BAR_FOOT = { u: 2 * CELL * BAR_SCALE, v: 5 * CELL * BAR_SCALE };
 const BARS = floorGrid(3, { size: BAR_SIZE, offset: { x: BAR.x * BAR_SCALE, y: BAR.y * BAR_SCALE }, foot: BAR_FOOT, height: BAR_HEIGHT * BAR_SCALE }, 8, { count: 3, lift: BAR_HEIGHT * BAR_SCALE });
 // Wider gaps for boxes, so tall stacks stand clear of each other.
 const BOXES = floorGrid(3, { size: BOX_SIZE, offset: { x: BOX.x * BAR_SCALE, y: BOX.y * BAR_SCALE }, foot: BAR_FOOT, height: (9 * LAYER + BAR_HEIGHT) * BAR_SCALE }, 36);

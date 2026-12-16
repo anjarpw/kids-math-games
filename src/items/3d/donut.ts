@@ -1,6 +1,6 @@
 import { CapsuleGeometry, Group, Mesh, SphereGeometry, TorusGeometry } from "three";
 import { at, block, group, paint, printed } from "./core";
-import { crateModels, gridSlots, type CrateKit3D } from "./crate";
+import { crateModels, gridSlotsAlongV, type CrateKit3D } from "./crate";
 
 export const DONUT_CELL = 34;
 const RING = 10; // from the middle of the hole to the middle of the dough
@@ -29,20 +29,20 @@ function donut() {
   return group(dough, icing, ...sprinkles);
 }
 
-/* The pink box. */
-const U = 5 * DONUT_CELL;
-const V = 2 * DONUT_CELL;
+/* The pink box. It lies along v: two donuts across, five along. */
+const U = 2 * DONUT_CELL;
+const V = 5 * DONUT_CELL;
 const FLOOR = 3;
 const WALL = 12; // how tall its sides are: low, so the donuts show
 const W = 2.5; // how thick its sides are
 const LID = 3; // the shut lid, over the donuts' sprinkles
-// The lid is propped open part way, leaning forward over the donuts. At 45°
-// it would be seen edge on from this angle, so it opens a little more.
-const OPEN = (60 * Math.PI) / 180;
+// The lid is propped open wide, leaning back, so the donuts inside show.
+const OPEN = (70 * Math.PI) / 180;
 
 const PINK = paint("#f985b0", { rough: 0.7 });
 const INSIDE = paint("#ffd3e3", { rough: 0.9 });
 const RIBBON = paint("#e0304d", { rough: 0.45 });
+const SEAM = paint("#b8406c", { rough: 0.8 });
 
 /** The lid's inside, with the shop's name. */
 function lidInside() {
@@ -52,25 +52,32 @@ function lidInside() {
     ctx.fillStyle = "#e0608f";
     ctx.textAlign = "center";
     ctx.font = "24px Bangers, Impact, sans-serif";
-    ctx.fillText("D O N U T S", U / 2, V * 0.6);
+    // Along the lid's length (v), which runs down the picture.
+    ctx.translate(U / 2, V / 2);
+    ctx.rotate(Math.PI / 2);
+    ctx.fillText("D O N U T S", 0, U * 0.1);
   });
 }
 
 function box(open: boolean) {
   if (!open) {
-    // Shut: the lid on top, with a white band and a round sticker.
+    // Shut: the lid on top, with a white band and a round sticker. Darker lines round it, where the lid
+    // meets the box and along its bottom, so in a stack each box shows as one.
+    const line = (z0: number, z1: number) => block(-0.3, U + 0.3, -0.3, V + 0.3, z0, z1, SEAM);
     return group(
       block(0, U, 0, V, 0, WALL + LID, PINK),
-      block(U / 2 - 6, U / 2 + 6, -0.2, V + 0.2, -0.2, WALL + LID + 0.2, paint("#fff4f8")),
-      at(new Mesh(new TorusGeometry(7, 3.2, 8, 24), paint("#fff4f8")), U * 0.22, V / 2, WALL + LID).rotateX(-Math.PI / 2),
+      line(0, 1),
+      line(WALL - 0.4, WALL + 0.4),
+      block(-0.2, U + 0.2, V / 2 - 6, V / 2 + 6, -0.2, WALL + LID + 0.2, paint("#fff4f8")),
+      at(new Mesh(new TorusGeometry(7, 3.2, 8, 24), paint("#fff4f8")), U / 2, V * 0.22, WALL + LID).rotateX(-Math.PI / 2),
     );
   }
-  // The lid turns on its back edge. Its inside faces down when shut, so turned up it faces the front.
+  // The lid turns on its back edge, along v at u = 0. Its inside faces down when shut, so turned up it faces the front.
   const lid = new Group();
   const panel = block(0, U, 0, V, -LID, 0, [PINK, PINK, PINK, lidInside(), PINK, PINK]);
   lid.add(panel);
   lid.position.set(0, WALL, 0);
-  lid.rotation.x = -OPEN;
+  lid.rotation.z = OPEN;
   return group(
     block(0, U, 0, V, 0, FLOOR, PINK),
     block(W, U - W, W, V - W, FLOOR, FLOOR + 0.2, INSIDE),
@@ -102,7 +109,7 @@ function ribbon(u: number, v: number, z: number) {
 
 export const DONUT_KIT: CrateKit3D = {
   thing: { build: donut, cell: DONUT_CELL },
-  tray: { u: U, v: V, rim: FLOOR, slots: gridSlots(DONUT_CELL), build: box, hidesWhenShut: true },
+  tray: { u: U, v: V, rim: FLOOR, slots: gridSlotsAlongV(DONUT_CELL), build: box, hidesWhenShut: true },
   stack: { cols: 1, layers: 10, layer: WALL + LID, trayHeight: WALL + LID, build: ribbon },
 };
 

@@ -158,23 +158,10 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   min-height: 0;
   column-gap: 0;
 }
-/* While a piece is dragged over, the whole tray lights up softly: somewhere to drop it. */
 /* The tray is one world: one canvas over it draws all its pieces, on one ground. */
-.tray { position: relative; border-radius: var(--radius-board); transition: box-shadow 0.2s; }
-.tray-ready { box-shadow: 0 0 0 6px var(--title-shadow); }
-/* No boxes on the tray: each kind's grid stands on the board, side by side in order. */
-.column {
-  display: flex;
-  /* Pieces rest on the floor of the tray. */
-  align-items: flex-end;
-  justify-content: center;
-  min-height: 0;
-  padding: var(--space-10) 0;
-}
-.game .placed { display: flex; width: 100%; height: 100%; padding: 0; background: none; border-radius: var(--radius-cell); touch-action: none; }
-.area { display: block; width: 100%; height: 100%; }
+.tray { position: relative; border-radius: var(--radius-board); }
 
-.tray-solved .area { animation: hop 0.5s ease-out; transform-origin: bottom; }
+.tray-solved .stock-scene { animation: hop 0.5s ease-out; transform-origin: bottom; }
 @keyframes hop { 40% { transform: translateY(-10px); } }
 
 /* The cat that cheers a right answer: big, in a box of its own, saying the message in a speech balloon. */
@@ -353,23 +340,6 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .game .actions .primary { flex: 2; background: var(--title); color: var(--surface); }
 .game .actions .secondary { flex: 1; }
 
-.ghost { position: fixed; z-index: 10; translate: -50% -70%; pointer-events: none; }
-.ghost .art { height: 6rem; }
-.ghost .art-ones { height: 3.5rem; }
-
-/* Ten pieces turning into one of the next place, drawn over the page. */
-.assembly { position: fixed; inset: 0; z-index: 15; pointer-events: none; }
-.sprite { position: fixed; transform-origin: 0 0; }
-.sprite .art { width: 100%; height: 100%; overflow: visible; }
-
-/* With a mouse, the piece under the pointer grows in place, unwrapped. */
-.area { overflow: visible; }
-.enlarged { pointer-events: none; filter: drop-shadow(0 0 6px var(--title-shadow)); }
-.enlarged .wrapper { display: none; }
-.under-enlarged { opacity: 0; }
-.grow { animation: grow 0.25s ease-out; transform-box: fill-box; transform-origin: bottom center; }
-/* Starts at the piece's own size (1 / 1.5) and grows to 150%. */
-@keyframes grow { from { transform: scale(0.667); } }
 
 /* On the shelf, the piece grows in its button. */
 .source .art { transition: scale 0.25s ease-out; }
@@ -435,8 +405,8 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .tour-right { grid-area: right; }
 .board-table { display: flex; flex-direction: column; min-height: 0; }
 .table-scene { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
-/* The key beside the pile: one of each piece, at the same size, and what it is worth. */
-/* The key stands out from the board: a solid white box. */
+/* The legend's panel and labels (see Legend in table-scene.tsx). */
+/* It stands out from the board: a solid white panel. */
 .table-key-panel { fill: var(--surface); }
 .table-key-label { fill: var(--ink); font-weight: 800; }
 
@@ -524,8 +494,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tray-solved .area,
-  .grow,
+  .tray-solved .stock-scene,
   .cat,
   .cat-paw,
   .message-solved,
@@ -647,3 +616,8 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 /* Under a bigger piece's stepper: break one into the ten smaller pieces it is made of. */
 .game .break { min-height: 2rem; padding: 0 var(--space-6); border-radius: var(--radius-cell); background: var(--ground); color: var(--title); font-size: clamp(12px, 1.7dvh, 15px); font-weight: 900; line-height: 1.1; }
 .game .break:disabled { opacity: 0.4; }
+
+/* The stocking tray in 3D: one canvas filling the tray. */
+.tray-3d { min-height: 0; }
+.stock-scene { position: absolute; inset: 0; }
+.stock-scene canvas { display: block; width: 100%; height: 100%; }

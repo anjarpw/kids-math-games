@@ -35,6 +35,8 @@ export type CrateKit3D = {
   };
   stack: {
     cols: number;
+    /** Which way the columns stand side by side: along v (the usual), or along u. */
+    colsAlong?: "u" | "v";
     layers: number;
     /** How much higher each layer is. */
     layer: number;
@@ -55,13 +57,29 @@ export function crateModels(kit: CrateKit3D) {
     ones: () => thing.build(),
     tens: () => fullTray(true),
     hundreds: () => {
+      const { u, v, du, dv } = stackFoot(kit);
       const trays = Array.from({ length: stack.cols }, (_, c) =>
-        Array.from({ length: stack.layers }, (_, l) => at(fullTray(false), 0, c * tray.v, l * stack.layer)),
+        Array.from({ length: stack.layers }, (_, l) => at(fullTray(false), c * du, c * dv, l * stack.layer)),
       ).flat();
-      return group(...trays, ...(stack.build ? [stack.build(tray.u, stack.cols * tray.v, topZ)] : []));
+      return group(...trays, ...(stack.build ? [stack.build(u, v, topZ)] : []));
     },
   };
 }
+
+/** A stack's floor, u by v, and how far each column of trays is from the one before (du along u, dv along v). */
+export function stackFoot({ tray, stack }: CrateKit3D) {
+  const alongU = stack.colsAlong === "u";
+  return {
+    u: alongU ? stack.cols * tray.u : tray.u,
+    v: alongU ? tray.v : stack.cols * tray.v,
+    du: alongU ? tray.u : 0,
+    dv: alongU ? 0 : tray.v,
+  };
+}
+
+/** Ten standing places, 2 across (u) and 5 along (v), one cell each. */
+export const gridSlotsAlongV = (cell: number): Slot[] =>
+  Array.from({ length: 10 }, (_, n) => ({ u: ((n % 2) + 0.5) * cell, v: (Math.floor(n / 2) + 0.5) * cell }));
 
 /** Ten standing places in 5 by 2, one cell each. */
 export const gridSlots = (cell: number): Slot[] =>
