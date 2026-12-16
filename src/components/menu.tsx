@@ -2,10 +2,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import "./game.css";
 
-/** A menu screen: a headline, a fact line, a list of choices and an optional joke. */
-export function Menu({ title, fact, back, footnote, children }: { title: string; fact: string; back?: { href: string; label: string }; footnote?: string; children: ReactNode }) {
+/** A menu screen: a headline, a fact line, a list of choices and an optional joke; `corner`, if any, at the top left. */
+export function Menu({ title, fact, back, corner, footnote, children }: { title: string; fact: string; back?: { href: string; label: string }; corner?: ReactNode; footnote?: string; children: ReactNode }) {
   return (
     <main className="game menu">
+      {corner && <div className="menu-corner">{corner}</div>}
       {back && (
         <Link href={back.href} className="back menu-back">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">

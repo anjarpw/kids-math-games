@@ -2,7 +2,6 @@
 
 import { GameNav } from "./game-nav";
 import { Guide } from "./guide";
-import { useCharacter } from "./character";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import {
   check,
@@ -50,7 +49,6 @@ const MIN_COLUMN = 110;
 export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; items?: ItemSet }) {
   const range = findRange(rangeId)!;
   const session = useSession(chosen);
-  const { cheer } = useCharacter();
   const { items } = session;
   const names = useMemo(
     () => Object.fromEntries(PLACES.map((p) => [p, { one: items[p].name, many: items[p].plural }])) as Names,

@@ -9,7 +9,7 @@ import { SolvedSplash } from "./cheer-splash";
 import { FillQuestion } from "./fill-question";
 import { FinishSplash } from "./finish-splash";
 import { GameNav } from "./game-nav";
-import { useCharacter } from "./character";
+import { Guide } from "./guide";
 import { TokenIcon, TourBoard } from "./tour-board";
 import { TurnBadge } from "./turn-badge";
 import { useSession } from "./use-session";
@@ -56,7 +56,6 @@ function moveList(moves: number[]) {
  */
 export function TourGame() {
   const session = useSession();
-  const { cheer } = useCharacter();
   const [sum, setSum] = useState(() => randomSum());
   const [trail, setTrail] = useState(() => [sum.a]);
   const [glide, setGlide] = useState(true);
@@ -66,6 +65,9 @@ export function TourGame() {
   const [typed, setTyped] = useState("");
   const [askNote, setAskNote] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // What the guide says about the last move, and the nudge that passes every few seconds.
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [nudge, setNudge] = useState<string | null>(null);
   const [points, setPoints] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
   const [kind, setKind] = useState<TokenKind>(savedToken);
@@ -90,6 +92,10 @@ export function TourGame() {
     if (way) setFacing((f) => f + ((((FACING[way] - f) % 360) + 540) % 360) - 180);
     setTrail((t) => walk(t, to));
     setMessage(null);
+    // Nearer what the moves must add up to, or not?
+    const before = Math.abs(goal - total);
+    const after = Math.abs(goal - (to - sum.a));
+    setFeedback(after === 0 ? "Great, you're there! Now press Check to answer the question." : after < before ? "Good, it's closer!" : "A bit too far…");
   }
 
   function move(direction: Direction) {
@@ -117,6 +123,7 @@ export function TourGame() {
     setGlide(false);
     setTrail([sum.a]);
     setMessage(null);
+    setFeedback(null);
   }
 
   function check() {
@@ -175,6 +182,7 @@ export function TourGame() {
     setSolved(false);
     setAsking(false);
     setMessage(null);
+    setFeedback(null);
   }
 
   function next() {
@@ -194,6 +202,22 @@ export function TourGame() {
     const n = el ? Number(el.getAttribute("data-tile")) : null;
     return n !== null && n !== at && towards(at, n) ? n : null;
   }
+
+  // Every 5 seconds, till the moves add up, a nudge for 2: how much more to go.
+  const left = goal - total;
+  useEffect(() => {
+    if (locked || session.finished || left === 0) return;
+    let hide: ReturnType<typeof setTimeout> | undefined;
+    const every = setInterval(() => {
+      setNudge(`Come on, you only need to ${left > 0 ? "add" : "take away"} ${Math.abs(left)} more!`);
+      hide = setTimeout(() => setNudge(null), 2000);
+    }, 5000);
+    return () => {
+      clearInterval(every);
+      clearTimeout(hide);
+      setNudge(null);
+    };
+  }, [left, locked, session.finished]);
 
   // The keyboard works too: arrows move, Backspace takes a move back, Enter checks or goes on.
   useEffect(() => {
@@ -250,13 +274,23 @@ export function TourGame() {
         />
       </div>
 
-      <div className="cheer">
-        <p className={`message${solved ? " message-solved" : ""}`} role="status">
-          {solved
-            ? `${cheer} ${equation} = ${answerOf(sum)}. +${points} ★`
-            : (message ?? `Start on ${sum.a}. Make your moves add up to ${signed(goal)}!`)}
-        </p>
-      </div>
+      {/* The guide: how to play at the start, then how each move went; quiet while the question is up and once it is solved. */}
+      <Guide
+        lines={
+          solved || asking
+            ? []
+            : message
+              ? [message]
+              : feedback
+                ? [feedback]
+                : [
+                    `Move your ${TOKEN_NAMES[kind].toLowerCase()} from ${sum.a} to ${sum.op === "+" ? "add" : "take away"} ${sum.b}!`,
+                    "→ adds 1, and ← takes away 1.",
+                    "↓ adds 10, and ↑ takes away 10.",
+                  ]
+        }
+        aside={solved || asking ? null : nudge}
+      />
 
       <div className="controls">
         <div className="tour-pick" role="radiogroup" aria-label="Your token">

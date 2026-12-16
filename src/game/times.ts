@@ -33,14 +33,21 @@ export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 
 export type Block = { x: number; y: number; w: number; h: number };
 
 /**
- * The area's cells in clusters of ten (or five), to count them by. A block
- * with a side of 10 is lines of 10 along it, each a cluster. One with a side
- * of 5 is lines of 5 along it, paired into clusters of 2 by 5 all across the
- * block, a line left over making a cluster of 1 by 5. Otherwise a long side
- * of 6 to 9 splits into 5 and the rest, each clustered the same way; and a
- * block shorter than 5 both ways is left as it is. So 7 by 4 is two clusters
- * of 2 by 5, with 2 by 4 left over; 6 by 6 is three clusters of 2 by 5 and a
- * 1 by 5, one box left over.
+ * The area's cells in clusters of ten (or five), to count them by.
+ *
+ * - A side of 10: lines of 10 along it, each a cluster.
+ * - Both sides 5 or more (and neither 10):
+ *   - both even, or both odd: lines of 5 along the shorter side (across, if
+ *     they are the same), paired into clusters of 2 by 5 along the longer;
+ *     a line left over is a cluster of 1 by 5, and the rest of the shorter
+ *     side is left as it is. So 6 by 8 is four clusters of 5 by 2; 7 by 9 is
+ *     four of 5 by 2 and a 5 by 1.
+ *   - one even and one odd: the odd side splits into 5 and the rest, 5 by E
+ *     and (O − 5) by E, each clustered the same way. So 7 by 6 is three
+ *     clusters of 5 by 2, and a 2 by 5.
+ * - Otherwise a side of 5 is lines of 5 along it, paired the same way; a
+ *   longer side of 6 to 9 splits into 5 and the rest; and a block shorter than
+ *   5 both ways is left as it is.
  */
 export function clusters(area: Block): Block[] {
   const { x, y, w, h } = area;
@@ -51,7 +58,16 @@ export function clusters(area: Block): Block[] {
       return across ? { x, y: y + i * per, w: len, h: wid } : { x: x + i * per, y, w: wid, h: len };
     });
   if (w === 10 || h === 10) return w === 10 ? lines(true, 10, h, 1) : lines(false, 10, w, 1);
+  // A side of 5 (alone, or with any other): lines of 5 along it, in pairs.
   if (w === 5 || h === 5) return w === 5 ? lines(true, 5, h, 2) : lines(false, 5, w, 2);
+  if (w >= 5 && h >= 5) {
+    // Alike: lines of 5 along the shorter side, in pairs along the longer.
+    if (w % 2 === h % 2) return w <= h ? lines(true, 5, h, 2) : lines(false, 5, w, 2);
+    // One odd: split it into 5 and the rest.
+    return w % 2 === 1
+      ? [...clusters({ x, y, w: 5, h }), ...clusters({ x: x + 5, y, w: w - 5, h })]
+      : [...clusters({ x, y, w, h: 5 }), ...clusters({ x, y: y + 5, w, h: h - 5 })];
+  }
   if (Math.max(w, h) > 5) {
     // Split the long side into 5 and the rest.
     return w >= h

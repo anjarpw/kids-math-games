@@ -9,7 +9,6 @@ import { FillQuestion } from "./fill-question";
 import { FinishSplash } from "./finish-splash";
 import { GameNav } from "./game-nav";
 import { Guide } from "./guide";
-import { useCharacter } from "./character";
 import { CellIcon, TimesBoard } from "./times-board";
 import { TurnBadge } from "./turn-badge";
 import { useSession } from "./use-session";
@@ -52,7 +51,6 @@ function savedStyle(): CellStyle {
  */
 export function TimesGame() {
   const session = useSession();
-  const { cheer } = useCharacter();
   const [product, setProduct] = useState(() => randomProduct());
   const [area, setArea] = useState({ rows: 1, cols: 1 });
   const [message, setMessage] = useState<string | null>(null);

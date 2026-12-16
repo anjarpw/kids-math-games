@@ -2,7 +2,6 @@
 
 import { GameNav } from "./game-nav";
 import { Guide } from "./guide";
-import { useCharacter } from "./character";
 import { useMemo, useState, type CSSProperties } from "react";
 import { added, BALANCE_TITLE, checkBalance, randomPuzzle } from "@/game/balance";
 import { emptyTray, type Counts, type Names, type Verdict } from "@/game/stocking";
@@ -26,7 +25,6 @@ export function BalanceGame({ rangeId, items: chosen }: { rangeId: RangeId; item
   const range = findRange(rangeId)!;
   // Only sets a balance can honestly weigh: no money, no eggs.
   const session = useSession(chosen, WEIGHABLE_SETS);
-  const { cheer } = useCharacter();
   const { items } = session;
   const names = useMemo(
     () => Object.fromEntries(PLACES.map((p) => [p, { one: items[p].name, many: items[p].plural }])) as Names,

@@ -52,14 +52,68 @@ function choose(id: string) {
   window.dispatchEvent(new Event(CHANGED));
 }
 
-/** The chosen character, big, for the cheer splash. */
+/** The rainbow's bands, outside in. */
+const BANDS = ["#ff5b6e", "#ffa94d", "#ffd84d", "#6fd58a", "#5bb4ff", "#a98bff"];
+
+/** A puffy cloud, 120 by 60. */
+function Cloud({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 120 60" className={className} aria-hidden="true">
+      <path d="M14 58a14 14 0 0 1 2-28 20 20 0 0 1 34-14 24 24 0 0 1 42 6 18 18 0 0 1 18 36Z" fill="#fff" stroke="#e3d6ef" strokeWidth="2" />
+    </svg>
+  );
+}
+
+/**
+ * The chosen character, big, for the cheer splash, in a frame of their
+ * theme's: the cat and Haskell look out of a car window; Kinara and Queen sit
+ * in the clouds under a rainbow.
+ */
 export function CharacterPortrait() {
   const character = useCharacter();
   // eslint-disable-next-line @next/next/no-img-element -- a static export: no image optimizer
-  return <img src={character.picture.src} alt="" className="cat character" />;
+  const photo = <img src={character.picture.src} alt="" className="portrait-photo" />;
+  if (themeOf(character.id) === "pink")
+    return (
+      <div className="cat portrait portrait-cloud">
+        <svg viewBox="0 0 200 104" className="portrait-rainbow" aria-hidden="true">
+          {BANDS.map((colour, i) => (
+            <path key={colour} d={`M${8 + i * 9} 100a${92 - i * 9} ${92 - i * 9} 0 0 1 ${184 - i * 18} 0`} fill="none" stroke={colour} strokeWidth="9.5" />
+          ))}
+        </svg>
+        {photo}
+        <Cloud className="portrait-puff portrait-puff-left" />
+        <Cloud className="portrait-puff portrait-puff-right" />
+      </div>
+    );
+  return (
+    <div className="cat portrait portrait-car">
+      <span className="portrait-mirror" aria-hidden="true" />
+      <div className="portrait-window">{photo}</div>
+      <div className="portrait-door" aria-hidden="true">
+        <span className="portrait-handle" />
+      </div>
+    </div>
+  );
 }
 
-/** The button at the top left: the character's face; pressed, the four to pick from. */
+/** All four to pick from, side by side, the chosen one marked: for the main menu. */
+export function CharacterRow() {
+  const character = useCharacter();
+  return (
+    <div className="character-row" role="radiogroup" aria-label="Pick a character">
+      {CHARACTERS.map((c) => (
+        <button key={c.id} type="button" role="radio" aria-checked={c.id === character.id} className="character-choice" onClick={() => choose(c.id)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={c.face.src} alt="" />
+          <span>{c.name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The button at the top left of a game: the character's face; pressed, the four to pick from. */
 export function CharacterPicker() {
   const character = useCharacter();
   const [open, setOpen] = useState(false);

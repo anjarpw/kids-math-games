@@ -2,7 +2,6 @@
 
 import { GameNav } from "./game-nav";
 import { Guide } from "./guide";
-import { useCharacter } from "./character";
 import { useEffect, useMemo, useState } from "react";
 import { checkSum, randomSum } from "@/game/addition";
 import { MAX_DIGITS } from "@/game/counting";
@@ -27,7 +26,6 @@ const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"] as const;
 export function AdditionGame({ rangeId, items: chosen }: { rangeId: RangeId; items?: ItemSet }) {
   const range = findRange(rangeId)!;
   const session = useSession(chosen);
-  const { cheer } = useCharacter();
   const { items } = session;
   const names = useMemo(
     () => Object.fromEntries(PLACES.map((p) => [p, { one: items[p].name, many: items[p].plural }])) as Names,

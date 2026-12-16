@@ -493,8 +493,13 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   }
   .play header { grid-column: 1 / -1; }
   .play .board { grid-column: 1; grid-row: 2 / -1; }
-  .play .cheer { grid-column: 2; grid-row: 2; align-self: end; }
   .play .controls { grid-column: 2; grid-row: 3; }
+  /* The guide, big, floats over the board's bottom-left corner; a tap goes through it to the board. */
+  .play .guide { position: fixed; z-index: 5; left: max(2vw, env(safe-area-inset-left)); bottom: max(2dvh, env(safe-area-inset-bottom)); max-width: calc(100vw - clamp(20rem, 28vw, 27rem) - 10vw); pointer-events: none; }
+  .play .guide-face { width: min(15rem, 32dvh); height: min(15rem, 32dvh); border-width: 8px; }
+  .play .guide-bubble { max-width: 34rem; padding: var(--space-16) var(--space-24); border-width: 4px; border-radius: 30px; box-shadow: 6px 6px 0 var(--bubble-ink); font-size: clamp(20px, 3.6dvh, 32px); }
+  .play .guide-bubble:last-child::before { left: -30px; bottom: 22px; width: 30px; height: 32px; }
+  .play .guide-bubble:last-child::after { left: -20px; bottom: 28px; width: 24px; height: 22px; }
   .play .tour-ask { position: static; grid-column: 2; grid-row: 2 / -1; align-self: end; }
   .play .message { font-size: 22px; }
   .game.play .source { font-size: 17px; }
@@ -516,6 +521,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   .cat,
   .cat-paw,
   .message-solved,
+  .guide-bubble,
   .cheer-splash,
   .balloon { animation: none; }
   .confetti { display: none; }
@@ -535,5 +541,62 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .character-choice img { width: 4rem; height: 4rem; border-radius: 50%; }
 .character-choice[aria-pressed="true"] { border-color: var(--title); }
 .character-choice:hover { background: var(--ground); }
-/* The big portrait in the cheer: a rounded photo, framed. */
-img.character { display: block; height: auto; aspect-ratio: 3 / 4; object-fit: cover; border: 6px solid #fff; border-radius: 28px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.25); }
+/* The big portrait in the cheer, framed by the character's theme. */
+.portrait { position: relative; flex: none; }
+.portrait-photo { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; }
+/* The cat and Haskell: looking out of a blue car's window. */
+.portrait-car { padding: 7% 7% 0; border-radius: 42% 14% 6% 6% / 24% 10% 4% 4%; background: linear-gradient(160deg, #4f7cf0, #2348b0); box-shadow: 0 14px 30px rgb(0 0 0 / 0.3), inset 0 4px 0 rgb(255 255 255 / 0.35); }
+.portrait-window { position: relative; overflow: hidden; border: 8px solid #1d2233; border-radius: 38% 10% 3% 3% / 22% 8% 3% 3%; background: #1d2233; }
+/* Glare on the glass. */
+.portrait-window::after { content: ""; position: absolute; inset: 0; background: linear-gradient(125deg, rgb(255 255 255 / 0.35) 0 12%, transparent 12% 22%, rgb(255 255 255 / 0.18) 22% 27%, transparent 27%); pointer-events: none; }
+.portrait-door { position: relative; height: 3.25rem; }
+.portrait-handle { position: absolute; right: 12%; top: 32%; width: 22%; height: 0.8rem; border-radius: 1rem; background: linear-gradient(#f4f6fa, #aab3c4); box-shadow: 0 2px 0 rgb(0 0 0 / 0.3); }
+.portrait-mirror { position: absolute; left: -9%; bottom: 3.6rem; width: 14%; aspect-ratio: 4 / 3; border-radius: 40% 10% 10% 40%; background: linear-gradient(160deg, #4f7cf0, #2348b0); box-shadow: inset 0 0 0 4px #1d2233; }
+/* Kinara and Queen: sitting in the clouds under a rainbow. */
+.portrait-cloud { padding: 22% 4% 0; }
+.portrait-rainbow { position: absolute; top: 0; left: -14%; width: 128%; }
+.portrait-cloud .portrait-photo { position: relative; border: 6px solid #fff; border-radius: 45% 45% 24px 24px; box-shadow: 0 12px 28px rgb(181 0 122 / 0.3); }
+.portrait-puff { position: absolute; bottom: -6%; width: 62%; filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.12)); }
+.portrait-puff-left { left: -22%; }
+.portrait-puff-right { right: -22%; transform: scaleX(-1); }
+
+
+/* The guide: the chosen character at the bottom left, saying what to do in comic speech bubbles. */
+.guide { display: flex; align-items: flex-end; gap: var(--space-16); }
+.guide-face { flex: none; width: 8rem; height: 8rem; border: 4px solid var(--surface); border-radius: 50%; object-fit: cover; box-shadow: 0 3px 10px rgb(0 0 0 / 0.18); }
+/* Read top to bottom; the last, nearest the character, has the tail. */
+.guide-bubbles { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-10); min-width: 0; padding-bottom: var(--space-16); }
+.guide-bubble {
+  position: relative;
+  max-width: 22rem;
+  margin: 0;
+  padding: var(--space-10) var(--space-16);
+  border: 3px solid var(--bubble-ink);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 4px 4px 0 var(--bubble-ink);
+  color: var(--bubble-ink);
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.3;
+  transform-origin: bottom left;
+  animation: guide-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+/* The tail, on the bubble nearest the character, points at them: an ink triangle, and a white one inside it. */
+.guide-bubble:last-child::before,
+.guide-bubble:last-child::after { content: ""; position: absolute; bottom: 14px; clip-path: polygon(100% 0, 0 100%, 100% 70%); }
+.guide-bubble:last-child::before { left: -20px; width: 20px; height: 22px; background: var(--bubble-ink); }
+.guide-bubble:last-child::after { left: -13px; width: 16px; height: 15px; bottom: 18px; background: inherit; }
+/* A passing nudge: yellow, like a thought said aloud. */
+.guide-aside { background: #fff3c4; }
+@keyframes guide-pop {
+  from { opacity: 0; transform: scale(0.5); }
+}
+
+
+/* The main menu's characters, top left: all four, tap one. */
+.menu-corner { position: absolute; z-index: 3; top: max(3vh, env(safe-area-inset-top)); left: max(3vw, env(safe-area-inset-left)); }
+.character-row { display: flex; gap: var(--space-4); padding: var(--space-6); border-radius: var(--radius-chip); background: var(--surface); box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); }
+.character-row .character-choice { width: 4.75rem; }
+.character-row .character-choice img { width: 3.5rem; height: 3.5rem; }
+.character-choice[aria-checked="true"] { border-color: var(--title); }
