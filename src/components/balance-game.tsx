@@ -2,12 +2,12 @@
 
 import { GameNav } from "./game-nav";
 import { Guide } from "./guide";
-import { useMemo, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { added, BALANCE_TITLE, checkBalance, randomPuzzle } from "@/game/balance";
-import { emptyTray, type Counts, type Names, type Verdict } from "@/game/stocking";
+import { emptyTray, type Counts, type Verdict } from "@/game/stocking";
 import { findRange, type RangeId } from "@/game/ranges";
 import { WEIGHABLE_SETS, type ItemSet } from "@/items";
-import { PLACES, type Place } from "@/items/types";
+import type { Place } from "@/items/types";
 import { ArtView } from "./art";
 import { BalanceScene } from "./balance-scene";
 import { SolvedSplash } from "./cheer-splash";
@@ -26,10 +26,6 @@ export function BalanceGame({ rangeId, items: chosen }: { rangeId: RangeId; item
   // Only sets a balance can honestly weigh: no money, no eggs.
   const session = useSession(chosen, WEIGHABLE_SETS);
   const { items } = session;
-  const names = useMemo(
-    () => Object.fromEntries(PLACES.map((p) => [p, { one: items[p].name, many: items[p].plural }])) as Names,
-    [items],
-  );
 
   const [puzzle, setPuzzle] = useState(() => randomPuzzle(range));
   const [counts, setCounts] = useState<Counts>(emptyTray);
@@ -47,7 +43,7 @@ export function BalanceGame({ rangeId, items: chosen }: { rangeId: RangeId; item
 
   function submit() {
     if (solved) return;
-    const result = checkBalance(puzzle, counts, names);
+    const result = checkBalance(puzzle, counts);
     setVerdict(result);
     if (result.solved) {
       setPoints(session.solve());

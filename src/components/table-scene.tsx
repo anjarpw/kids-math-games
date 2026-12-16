@@ -137,31 +137,48 @@ export function lay(items: ItemSet, target: number, width = TABLE_WIDTH) {
 /**
  * The things for one number, lying on a table: the biggest packs, the middle
  * packs and the single things together, with nothing drawn between them. The
- * count is for the player to find. A key on the left shows one of each kind
- * of piece in `places`, at its real size beside the pile, and what it is worth.
+ * count is for the player to find. The legend above it (see Legend) shows
+ * what each kind of piece is worth.
  */
 export function TableScene({ items, target, places }: { items: ItemSet; target: number; places: readonly Place[] }) {
   const { laid, height } = useMemo(() => lay(items, target), [items, target]);
-  const key = useMemo(() => layKey(items, places), [items, places]);
-  const sceneHeight = Math.max(height, key.height);
-  const keyText = key.entries.map((e) => `one ${keyLabel(items, e.place)}`).join(", ");
+  const keyText = places.map((p) => `one ${keyLabel(items, p)}`).join(", ");
 
   return (
     <LiveSvg
       className="table-scene"
-      viewBox={`0 0 ${key.width + TABLE_WIDTH} ${sceneHeight}`}
+      viewBox={`0 0 ${TABLE_WIDTH} ${height}`}
       preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label={`The ${items.subject}, lying on a table. Count them. Key: ${keyText}.`}
     >
-      <TableKey items={items} keyLayout={key} />
-      <g transform={`translate(${key.width} ${(sceneHeight - height) / 2})`}>
+      <g>
         {laid.map(({ key, place, x, y }) => (
           <g key={key} transform={`translate(${x} ${y})`}>
             <HoverParts item={items[place]} part={partOf(items, place)} />
           </g>
         ))}
       </g>
+    </LiveSvg>
+  );
+}
+
+/**
+ * The legend, as the balance has it: one of each kind of piece in a row, each
+ * with what it is worth under it, a bar or a box turning into the ten it is
+ * made of and back. For the top of a game's board.
+ */
+export function Legend({ items, places }: { items: ItemSet; places: readonly Place[] }) {
+  const key = useMemo(() => layKeyRow(items, places), [items, places]);
+  return (
+    <LiveSvg
+      className="legend"
+      viewBox={`0 ${MARGIN / 2} ${key.width} ${key.height - MARGIN}`}
+      preserveAspectRatio="xMinYMid meet"
+      role="img"
+      aria-label={`Key: ${key.entries.map((e) => `one ${keyLabel(items, e.place)}`).join(", ")}.`}
+    >
+      <TableKey items={items} keyLayout={key} />
     </LiveSvg>
   );
 }

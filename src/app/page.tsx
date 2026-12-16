@@ -2,13 +2,19 @@ import { GAMES } from "@/game/games";
 import { DEFAULT_ITEM_SET as items } from "@/items";
 import { ArtView } from "@/components/art";
 import { CharacterRow } from "@/components/character";
+import { BuddyHello } from "@/components/guide";
 import { Menu, MenuChoice } from "@/components/menu";
 import { TimesBoard } from "@/components/times-board";
 import { TokenIcon } from "@/components/tour-board";
 
 export default function Home() {
   return (
-    <Menu title="Math Games" fact="Pick a game." corner={<CharacterRow />} footnote="*Counting chocolate is still counting. We checked.">
+    <Menu title="Math Games" fact="Pick a game." corner={
+        <>
+          <CharacterRow />
+          <BuddyHello />
+        </>
+      } footnote="*Counting chocolate is still counting. We checked.">
       {GAMES.map((game) => (
         <MenuChoice
           key={game.id}

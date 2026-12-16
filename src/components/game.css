@@ -117,7 +117,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 /* The zeros that show what a digit is worth: small and pale, only a hint. */
 .digit-zeros { font-size: 0.45em; color: var(--title); opacity: 0.55; margin-left: 0.04em; }
 /* Stocking: the number's parts above the tray (700 + 80 + 4 = 784), and under each column how many pieces. */
-.board-stock { grid-template-rows: auto minmax(0, 1fr) auto; }
+.board-stock { grid-template-rows: auto auto minmax(0, 1fr) auto; }
 .definition { grid-column: 1 / -1; text-align: center; font-size: min(max(1.75rem, 8dvh), 72px, 8.5vw); font-weight: 900; line-height: 1; padding-bottom: var(--space-6); white-space: nowrap; }
 .definition-sign { color: var(--title); opacity: 0.7; }
 .definition-total { color: var(--title); }
@@ -431,7 +431,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .tour-left { grid-area: left; }
 .tour-down { grid-area: down; }
 .tour-right { grid-area: right; }
-.board-table { display: flex; min-height: 0; }
+.board-table { display: flex; flex-direction: column; min-height: 0; }
 .table-scene { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
 /* The key beside the pile: one of each piece, at the same size, and what it is worth. */
 /* The key stands out from the board: a solid white box. */
@@ -442,7 +442,7 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 @property --lift { syntax: "<number>"; inherits: true; initial-value: 0; }
 @property --spin { syntax: "<number>"; inherits: true; initial-value: 0; }
 @property --turn { syntax: "<number>"; inherits: true; initial-value: 0; }
-.board-sum { display: flex; min-height: 0; }
+.board-sum { display: flex; flex-direction: column; min-height: 0; }
 .sum-scene { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
 .sum-number { fill: var(--ink); font-weight: 900; font-variant-numeric: tabular-nums; }
 .sum-answer { fill: var(--title); }
@@ -594,9 +594,35 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 }
 
 
-/* The main menu's characters, top left: all four, tap one. */
-.menu-corner { position: absolute; z-index: 3; top: max(3vh, env(safe-area-inset-top)); left: max(3vw, env(safe-area-inset-left)); }
-.character-row { display: flex; gap: var(--space-4); padding: var(--space-6); border-radius: var(--radius-chip); background: var(--surface); box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); }
-.character-row .character-choice { width: 4.75rem; }
-.character-row .character-choice img { width: 3.5rem; height: 3.5rem; }
-.character-choice[aria-checked="true"] { border-color: var(--title); }
+/* The main menu's characters: all four down the left side, big, with their names huge; tap one. */
+/* With characters: them across the top, under the headline, and the games below, three to a row. */
+.game.menu-wide { max-width: none; }
+.menu-wide .levels { grid-template-columns: repeat(3, 1fr); width: min(100%, 68rem); }
+.character-row { display: flex; gap: clamp(6px, 1.5vw, 18px); padding: clamp(6px, 1.2dvh, 12px); border-radius: var(--radius-board); background: var(--surface); box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); }
+.game .character-row .character-choice { flex-direction: row; justify-content: flex-start; gap: var(--space-10); width: auto; padding: 4px var(--space-24) 4px 4px; border-width: 4px; border-radius: 999px; }
+.character-row .character-choice img { width: min(6.5rem, 13dvh, 8vw); height: min(6.5rem, 13dvh, 8vw); border: 4px solid var(--surface); box-shadow: 0 3px 8px rgb(0 0 0 / 0.15); }
+.character-row .character-choice span { font-family: Bangers, sans-serif; font-size: min(3.25rem, 7dvh, 3.6vw); font-weight: 400; letter-spacing: 2px; line-height: 1; color: var(--title); }
+.character-row .character-choice[aria-checked="true"] { border-color: var(--title); background: color-mix(in srgb, var(--title) 10%, #fff); }
+/* On the main menu, the chosen buddy says hello under the characters, in the page's flow, so it covers no game. */
+.menu-top { display: flex; flex-direction: column; align-items: center; gap: clamp(4px, 1.4dvh, 12px); }
+.menu .guide { justify-content: center; text-align: left; }
+.menu .guide-face { width: min(5.5rem, 11dvh); height: min(5.5rem, 11dvh); }
+.menu .guide-bubbles { flex-direction: row; align-items: center; padding-bottom: 0; }
+.menu .guide-bubble { font-size: clamp(16px, 2.6dvh, 22px); padding: var(--space-6) var(--space-16); }
+.menu .guide-bubble:last-child::before,
+.menu .guide-bubble:last-child::after { display: none; }
+.menu .guide-bubble:first-child::before,
+.menu .guide-bubble:first-child::after { content: ""; position: absolute; bottom: 14px; clip-path: polygon(100% 0, 0 100%, 100% 70%); }
+.menu .guide-bubble:first-child::before { left: -20px; width: 20px; height: 22px; background: var(--bubble-ink); }
+.menu .guide-bubble:first-child::after { left: -13px; width: 16px; height: 15px; bottom: 18px; background: inherit; }
+/* The buddy says it: no need for the line too. */
+.menu-wide .fact { display: none; }
+/* Held upright: the games two to a row. */
+@media (max-aspect-ratio: 1/1) {
+  .menu-wide .levels { grid-template-columns: 1fr 1fr; }
+}
+
+/* The legend, as the balance has it: a row of the pieces and what each is worth, at the top left of the board. */
+.legend { display: block; flex: none; align-self: flex-start; height: clamp(4.5rem, 15dvh, 8.5rem); width: auto; max-width: 100%; overflow: visible; }
+.legend-row { grid-column: 1 / -1; display: flex; }
+.board-table .table-scene, .board-sum .sum-scene { flex: 1; min-height: 0; }

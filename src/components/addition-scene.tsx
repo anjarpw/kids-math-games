@@ -6,7 +6,7 @@ import type { ItemSet } from "@/items";
 import { carries, type Sum } from "@/game/addition";
 import { split } from "@/game/stocking";
 import type { PiecePosition, Place } from "@/items/types";
-import { keyLabel, lay, layKey, TableKey } from "./table-scene";
+import { lay } from "./table-scene";
 import { HoverParts, partOf } from "./breakdown";
 
 /* Drawing units, as for the counting table. */
@@ -163,9 +163,8 @@ const bounce = (tick: number, steps: number) => {
  * pieces of both baskets come into one; where ten of them make a bigger
  * piece, they change into it and back, every second, to show the carry.
  */
-export function AdditionScene({ items, sum, typed, together, places }: { items: ItemSet; sum: Sum; typed: string; together: boolean; places: readonly Place[] }) {
+export function AdditionScene({ items, sum, typed, together }: { items: ItemSet; sum: Sum; typed: string; together: boolean }) {
   const p = useMemo(() => plan(items, sum), [items, sum]);
-  const key = useMemo(() => layKey(items, places), [items, places]);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -184,17 +183,17 @@ export function AdditionScene({ items, sum, typed, together, places }: { items: 
 
   const step = together ? bounce(tick, p.steps) : 0;
   const lineY = p.area + LINE_GAP;
-  const height = Math.max(lineY + FONT * 1.3, key.height);
+  const height = lineY + FONT * 1.3;
   const numberX = NUMBERS - 40;
   const middle = (top: number, h: number) => top + h / 2 + FONT * 0.36;
 
   return (
     <LiveSvg
       className="sum-scene"
-      viewBox={`0 0 ${NUMBERS + BASKET + key.width} ${height}`}
+      viewBox={`0 0 ${NUMBERS + BASKET} ${height}`}
       preserveAspectRatio="xMidYMid meet"
       role="img"
-      aria-label={`${sum.a} plus ${sum.b}${together ? ", the two piles put together" : ""}. Key: ${key.entries.map((e) => `one ${keyLabel(items, e.place)}`).join(", ")}. Your answer: ${typed || "none yet"}.`}
+      aria-label={`${sum.a} plus ${sum.b}${together ? ", the two piles put together" : ""}. Your answer: ${typed || "none yet"}.`}
     >
       {/* On the ground under what is carried: a yellow mat, its rings spreading out like ripples. */}
       {p.glows.map((g) => {
@@ -206,10 +205,6 @@ export function AdditionScene({ items, sum, typed, together, places }: { items: 
           </g>
         );
       })}
-
-      <g transform={`translate(${NUMBERS + BASKET} ${(height - key.height) / 2})`}>
-        <TableKey items={items} keyLayout={key} />
-      </g>
 
       <text className="sum-number" x={numberX} y={middle(0, p.rowA)} textAnchor="end" fontSize={FONT}>
         {sum.a}

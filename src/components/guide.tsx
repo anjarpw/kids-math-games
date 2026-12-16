@@ -30,3 +30,9 @@ export function Guide({ lines, aside = null }: { lines: readonly string[]; aside
     </aside>
   );
 }
+
+/** The chosen character saying hello, on the main menu: they pop up again, with their name, when another is picked. */
+export function BuddyHello() {
+  const character = useCharacter();
+  return <Guide lines={[`Hi, I am ${character.name}, your buddy in this game!`, "Pick a game!"]} />;
+}

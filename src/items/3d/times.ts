@@ -15,9 +15,9 @@ import { TILE } from "./tour";
  */
 
 /** What fills the area: the counts themselves, or things carrying them. */
-export const STYLES = ["number", "car", "house", "nutcracker"] as const;
+export const STYLES = ["number", "car", "house", "nutcracker", "snowman"] as const;
 export type CellStyle = (typeof STYLES)[number];
-export const STYLE_NAMES: Record<CellStyle, string> = { number: "Blocks", car: "Cars", house: "Houses", nutcracker: "Nutcrackers" };
+export const STYLE_NAMES: Record<CellStyle, string> = { number: "Blocks", car: "Cars", house: "Houses", nutcracker: "Nutcrackers", snowman: "Snowmen" };
 
 /** How high a cell in the area stands. */
 export const FILLED = 6;
@@ -67,7 +67,37 @@ const GROUNDS: Partial<Record<CellStyle, { colour: string; texture?: (ctx: Canva
       }
     },
   },
+  snowman: {
+    // Ice: pale, with faint white streaks where it froze.
+    colour: "#d6eef8",
+    texture(ctx, size) {
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 7; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 30 + Math.random() * 40, y - 10 - Math.random() * 20);
+        ctx.stroke();
+      }
+    },
+  },
 };
+
+/** Open water, round the snowmen's ice: ripples. */
+function ripples(ctx: CanvasRenderingContext2D, size: number) {
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  for (let i = 0; i < 6; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    ctx.beginPath();
+    ctx.arc(x, y, 14 + Math.random() * 10, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.stroke();
+  }
+}
 
 /** A cell's top: its colour (and the ground's texture, if any), its edge, and a number in the middle, if any. */
 function face(colour: string, edge: string | null, k: number | null, texture?: (ctx: CanvasRenderingContext2D, size: number) => void): Material {
@@ -104,13 +134,14 @@ function square(object: Object3D) {
   return group(g);
 }
 
-/** Around the area, outside it: for houses a jungle, for cars a darker asphalt, for nutcrackers a deeper carpet. */
-const OUTSIDE: Partial<Record<CellStyle, string>> = { house: "#3f8a35", car: "#2c3036", nutcracker: "#16257a" };
+/** Around the area, outside it: for houses a jungle, for cars a darker asphalt, for nutcrackers a deeper carpet, for snowmen open water. */
+const OUTSIDE: Partial<Record<CellStyle, string>> = { house: "#3f8a35", car: "#2c3036", nutcracker: "#16257a", snowman: "#2f7fc1" };
 
 /** A cell outside the area: a flat white cell; or, round the things, their surroundings, flat on the ground. */
 function empty(style: CellStyle = "number", seed = 0) {
   const colour = OUTSIDE[style];
-  const cell = new Mesh(new PlaneGeometry(TILE, TILE), colour ? face(colour, null, null, GROUNDS[style]?.texture) : face("#ffffff", "#b9c2d6", null));
+  const texture = style === "snowman" ? ripples : GROUNDS[style]?.texture;
+  const cell = new Mesh(new PlaneGeometry(TILE, TILE), colour ? face(colour, null, null, texture) : face("#ffffff", "#b9c2d6", null));
   cell.rotation.x = -Math.PI / 2;
   const g = new Group();
   g.add(cell);
@@ -451,6 +482,66 @@ function nutcracker(model: number) {
   return parts;
 }
 
+/**
+ * A snowman of one of many sizes, facing the viewer: two snowballs or three,
+ * coal eyes and buttons, a carrot nose, stick arms, a scarf, and a top hat,
+ * a bobble hat or none, each picked by `seed`.
+ */
+function snowman(seed: number) {
+  const random = seeded(seed * 13 + 5);
+  const size = 1.05 + random() * 0.7; // from small to big
+  const snow = paint("#ffffff", { rough: 0.9 });
+  const coal = paint("#22252c", { rough: 0.6 });
+  const carrot = paint("#f07a1a", { rough: 0.5 });
+  const stick = paint("#7a4e25", { rough: 0.8 });
+  const scarf = paint(BRIGHT[Math.floor(random() * BRIGHT.length)], { rough: 0.7 });
+  const three = random() < 0.6;
+  const balls = three ? [9, 6.8, 5] : [9.5, 6.5];
+  const parts: Object3D[] = [];
+  let y = 0;
+  const centres: number[] = [];
+  balls.forEach((r, i) => {
+    const c = y + r * (i === 0 ? 0.85 : 0.9);
+    parts.push(put(new Mesh(new SphereGeometry(r, 22, 16), snow), 0, c, 0));
+    centres.push(c);
+    y = c + r * 0.85;
+  });
+  const headR = balls[balls.length - 1];
+  const head = centres[centres.length - 1];
+  const body = centres[centres.length - 2];
+  // The face: coal eyes, a carrot nose pointing at the viewer.
+  for (const x of [-1.9, 1.9]) parts.push(put(new Mesh(new SphereGeometry(0.85, 8, 6), coal), x, head + 1.4, headR - 0.6));
+  const nose = put(new Mesh(new ConeGeometry(1, 5, 10), carrot), 0, head - 0.2, headR + 2);
+  nose.rotation.x = Math.PI / 2;
+  parts.push(nose);
+  // Coal buttons down the middle ball.
+  for (const dy of [-2.6, 0, 2.6]) parts.push(put(new Mesh(new SphereGeometry(0.8, 8, 6), coal), 0, body + dy, balls[balls.length - 2] - 0.4));
+  // Stick arms, out and up.
+  for (const side of [-1, 1]) {
+    const arm = put(new Mesh(new CylinderGeometry(0.45, 0.6, 11, 6), stick), side * (balls[balls.length - 2] + 3.5), body + 2.5, 0);
+    arm.rotation.z = side * -1.05;
+    parts.push(arm);
+  }
+  // The scarf round the neck.
+  const neck = head - headR * 0.8;
+  const ring = put(new Mesh(new CylinderGeometry(headR * 0.85, headR * 0.95, 2.4, 18), scarf), 0, neck, 0);
+  parts.push(ring, put(new Mesh(new BoxGeometry(2.4, 6, 1), scarf), headR * 0.45, neck - 3, headR * 0.7));
+  // A hat, or none.
+  const hat = random();
+  if (hat < 0.45) {
+    parts.push(put(new Mesh(new CylinderGeometry(headR * 1.2, headR * 1.2, 0.9, 20), coal), 0, head + headR * 0.8, 0));
+    parts.push(put(new Mesh(new CylinderGeometry(headR * 0.75, headR * 0.75, 6, 20), coal), 0, head + headR * 0.8 + 3.2, 0));
+  } else if (hat < 0.8) {
+    const wool = paint(BRIGHT[Math.floor(random() * BRIGHT.length)], { rough: 0.8 });
+    const cap = put(new Mesh(new SphereGeometry(headR * 0.95, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), wool), 0, head + headR * 0.35, 0);
+    parts.push(cap, put(new Mesh(new SphereGeometry(1.6, 10, 8), snow), 0, head + headR * 1.35, 0));
+  }
+  const g = new Group();
+  g.add(...parts);
+  g.scale.setScalar(size);
+  return [g];
+}
+
 /** A cell in the area: a low block in its row's colour, showing its count; or carrying a thing that shows it. */
 function filled(row: number, k: number, style: CellStyle, seed: number) {
   const ground = GROUNDS[style];
@@ -463,7 +554,7 @@ function filled(row: number, k: number, style: CellStyle, seed: number) {
   cell.add(block);
   if (style !== "number") {
     const thing = new Group();
-    thing.add(...(style === "car" ? car(row, k, seed) : style === "house" ? house(row, k, seed) : nutcracker(seed)));
+    thing.add(...(style === "car" ? car(row, k, seed) : style === "house" ? house(row, k, seed) : style === "snowman" ? snowman(seed) : nutcracker(seed)));
     thing.position.y = FILLED;
     // Each a little smaller than its cell, so the ground shows round it and the row behind still shows.
     thing.scale.setScalar(0.8);
@@ -523,7 +614,8 @@ function measure(across: boolean, n: number) {
  * the ground: half a cell along each way in the mask (north, east, south,
  * west), so pieces at neighbouring corners join into lines, Ls, Ts and
  * crosses. For houses a road with a dashed middle line, for cars a white
- * parking line, for nutcrackers a gold carpet border with a red stripe.
+ * parking line, for nutcrackers a gold carpet border with a red stripe, for
+ * snowmen a crack in the ice.
  */
 function separator(style: string, mask: number) {
   const ways = [
@@ -563,6 +655,31 @@ function separator(style: string, mask: number) {
     const line = paint("#ffffff", { rough: 0.6 });
     middle(2.6, line);
     for (const [, dx, dz] of ways) strip(dx, dz, 2.6, 0, half, line);
+  } else if (style === "snowman") {
+    // A crack in the ice: a jagged dark line with a pale edge, its ends on the cell edge so pieces join; a little branch off each arm.
+    const deep = paint("#4f7fa6", { rough: 0.4 });
+    const pale = paint("#ffffff", { rough: 0.4 });
+    const crack = (dx: number, dz: number, points: [number, number][], wide: number, m: Material, lift: number) => {
+      for (let i = 1; i < points.length; i++) {
+        const [a0, s0] = points[i - 1];
+        const [a1, s1] = points[i];
+        // Along the way (a) and to its side (s), turned to the way.
+        const x0 = dx ? dx * a0 : s0, z0 = dz ? dz * a0 : s0;
+        const x1 = dx ? dx * a1 : s1, z1 = dz ? dz * a1 : s1;
+        const len = Math.hypot(x1 - x0, z1 - z0);
+        const seg = new Mesh(new PlaneGeometry(len + wide * 0.6, wide), m);
+        seg.rotation.x = -Math.PI / 2;
+        seg.rotation.z = -Math.atan2(z1 - z0, x1 - x0);
+        seg.position.set((x0 + x1) / 2, y + lift, (z0 + z1) / 2);
+        g.add(seg);
+      }
+    };
+    for (const [bit, dx, dz] of ways) {
+      const zig: [number, number][] = [[0, 0], [7, bit & 5 ? 2.2 : -2.2], [15, bit & 5 ? -1.8 : 1.6], [23, bit & 5 ? 1.4 : -1.8], [half, 0]];
+      crack(dx, dz, zig.map(([a, s]) => [a, s + 0.9]), 2.2, pale, 0);
+      crack(dx, dz, zig, 1.6, deep, 0.05);
+      crack(dx, dz, [[15, bit & 5 ? -1.8 : 1.6], [20, bit & 5 ? -6.5 : 6.5]], 1, deep, 0.05);
+    }
   } else {
     const band = paint("#d9a640", { rough: 0.6 });
     const stripe = paint("#b0283b", { rough: 0.6 });

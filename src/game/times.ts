@@ -39,9 +39,10 @@ export type Block = { x: number; y: number; w: number; h: number };
  * - Both sides 5 or more (and neither 10):
  *   - both even, or both odd: lines of 5 along the shorter side (across, if
  *     they are the same), paired into clusters of 2 by 5 along the longer;
- *     a line left over is a cluster of 1 by 5, and the rest of the shorter
- *     side is left as it is. So 6 by 8 is four clusters of 5 by 2; 7 by 9 is
- *     four of 5 by 2 and a 5 by 1.
+ *     a line left over is a cluster of 1 by 5. The strip beside them is
+ *     clustered in its turn, so every line of 5 in it counts too. So 6 by 8 is
+ *     four clusters of 5 by 2 and a 1 by 5; 7 by 9 is four of 5 by 2, a 5 by
+ *     1, and a 2 by 5.
  *   - one even and one odd: the odd side splits into 5 and the rest, 5 by E
  *     and (O − 5) by E, each clustered the same way. So 7 by 6 is three
  *     clusters of 5 by 2, and a 2 by 5.
@@ -61,8 +62,11 @@ export function clusters(area: Block): Block[] {
   // A side of 5 (alone, or with any other): lines of 5 along it, in pairs.
   if (w === 5 || h === 5) return w === 5 ? lines(true, 5, h, 2) : lines(false, 5, w, 2);
   if (w >= 5 && h >= 5) {
-    // Alike: lines of 5 along the shorter side, in pairs along the longer.
-    if (w % 2 === h % 2) return w <= h ? lines(true, 5, h, 2) : lines(false, 5, w, 2);
+    // Alike: lines of 5 along the shorter side, in pairs along the longer; the strip left beside them clustered in its turn, so a line of 5 there is a 5 at least.
+    if (w % 2 === h % 2)
+      return w <= h
+        ? [...lines(true, 5, h, 2), ...clusters({ x: x + 5, y, w: w - 5, h })]
+        : [...lines(false, 5, w, 2), ...clusters({ x, y: y + 5, w, h: h - 5 })];
     // One odd: split it into 5 and the rest.
     return w % 2 === 1
       ? [...clusters({ x, y, w: 5, h }), ...clusters({ x: x + 5, y, w: w - 5, h })]

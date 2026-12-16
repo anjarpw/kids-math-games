@@ -12,7 +12,7 @@ import { SolvedSplash } from "./cheer-splash";
 import { FinishSplash } from "./finish-splash";
 import { TurnBadge } from "./turn-badge";
 import { useSession } from "./use-session";
-import { TableScene } from "./table-scene";
+import { Legend, TableScene } from "./table-scene";
 import { NumberParts, PieceCounts } from "./number-parts";
 import "./game.css";
 
@@ -97,6 +97,7 @@ export function CountingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
       </header>
 
       <div className="board board-table">
+        <Legend items={items} places={range.places} />
         <TableScene items={items} target={target} places={range.places} />
       </div>
 

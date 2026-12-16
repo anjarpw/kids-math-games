@@ -26,6 +26,7 @@ import { useSession } from "./use-session";
 import { AssemblyLayer, type Assembly } from "./assembly";
 import { spread, TrayArea } from "./tray-area";
 import { LiveWorld } from "@/items/3d/piece-image";
+import { Legend } from "./table-scene";
 import { NumberParts } from "./number-parts";
 import "./game.css";
 
@@ -269,6 +270,10 @@ export function StockingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
         <p className="sr-only" aria-live="polite">
           Make {target}
         </p>
+        {/* The legend, as in the balance: across the top, on the left. */}
+        <div className="legend-row">
+          <Legend items={items} places={range.places} />
+        </div>
         <NumberParts target={target} places={range.places} />
         <LiveWorld
           ref={trayRef}

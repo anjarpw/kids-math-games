@@ -56,12 +56,11 @@ export function check(target: number, tray: Counts, names: Names): Verdict {
     return { solved: true, message: `Yes! ${target} is ${sentence}.` };
   }
 
-  // One hint at a time, biggest piece first.
-  for (const place of WRITTEN_ORDER) {
-    if (tray[place] < want[place]) return { solved: false, message: `Add more ${names[place].many}.` };
-    if (tray[place] > want[place]) return { solved: false, message: `Take away some ${names[place].many}.` };
-  }
-  return { solved: false, message: "Count again." };
+  // What is on the tray, said back, and whether it is too little or too much.
+  if (total(tray) === 0) return { solved: false, message: "You haven't added anything yet. Press + to add some!" };
+  const parts = WRITTEN_ORDER.filter((p) => p in tray && (tray[p] > 0 || want[p] > 0)).map((p) => countLabel(names, p, tray[p]));
+  const added = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
+  return { solved: false, message: total(tray) < target ? `You added ${added}. I think you should add more!` : `You added ${added}. You added too many!` };
 }
 
 /** The headline of the stocking game's screens. */

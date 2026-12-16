@@ -2,6 +2,7 @@
 
 import { GameNav } from "./game-nav";
 import { Guide } from "./guide";
+import { Legend } from "./table-scene";
 import { useEffect, useMemo, useState } from "react";
 import { checkSum, randomSum } from "@/game/addition";
 import { MAX_DIGITS } from "@/game/counting";
@@ -105,7 +106,8 @@ export function AdditionGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
       </header>
 
       <div className="board board-sum">
-        <AdditionScene items={items} sum={sum} typed={typed} together={together} places={range.places} />
+        <Legend items={items} places={range.places} />
+        <AdditionScene items={items} sum={sum} typed={typed} together={together} />
       </div>
 
       {/* What to do, said by the chosen character; the cheer for a right answer is the splash. */}
