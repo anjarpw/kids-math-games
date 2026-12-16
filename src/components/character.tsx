@@ -9,6 +9,8 @@ import kinara from "@/characters/kinara.webp";
 import kinaraFace from "@/characters/kinara-face.webp";
 import queen from "@/characters/queen.webp";
 import queenFace from "@/characters/queen-face.webp";
+import cloud from "@/characters/cloud.webp";
+import frame from "@/characters/frame.webp";
 import { CHARACTER_KEY as KEY, themeOf } from "./character-theme";
 
 /*
@@ -55,19 +57,11 @@ function choose(id: string) {
 /** The rainbow's bands, outside in. */
 const BANDS = ["#ff5b6e", "#ffa94d", "#ffd84d", "#6fd58a", "#5bb4ff", "#a98bff"];
 
-/** A puffy cloud, 120 by 60. */
-function Cloud({ className }: { className: string }) {
-  return (
-    <svg viewBox="0 0 120 60" className={className} aria-hidden="true">
-      <path d="M14 58a14 14 0 0 1 2-28 20 20 0 0 1 34-14 24 24 0 0 1 42 6 18 18 0 0 1 18 36Z" fill="#fff" stroke="#e3d6ef" strokeWidth="2" />
-    </svg>
-  );
-}
-
 /**
  * The chosen character, big, for the cheer splash, in a frame of their
- * theme's: the cat and Haskell look out of a car window; Kinara and Queen sit
- * in the clouds under a rainbow.
+ * theme's: the cat and Haskell look out through a campervan's window frame;
+ * Kinara and Queen sit on a cloud, in front of a rainbow, their picture
+ * unframed and fading into the sky.
  */
 export function CharacterPortrait() {
   const character = useCharacter();
@@ -75,24 +69,23 @@ export function CharacterPortrait() {
   const photo = <img src={character.picture.src} alt="" className="portrait-photo" />;
   if (themeOf(character.id) === "pink")
     return (
-      <div className="cat portrait portrait-cloud">
+      <div className="cat portrait portrait-sky">
+        {/* Behind them, the rainbow; in front, the cloud they sit on. */}
         <svg viewBox="0 0 200 104" className="portrait-rainbow" aria-hidden="true">
           {BANDS.map((colour, i) => (
             <path key={colour} d={`M${8 + i * 9} 100a${92 - i * 9} ${92 - i * 9} 0 0 1 ${184 - i * 18} 0`} fill="none" stroke={colour} strokeWidth="9.5" />
           ))}
         </svg>
         {photo}
-        <Cloud className="portrait-puff portrait-puff-left" />
-        <Cloud className="portrait-puff portrait-puff-right" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={cloud.src} alt="" className="portrait-cloud-front" />
       </div>
     );
   return (
-    <div className="cat portrait portrait-car">
-      <span className="portrait-mirror" aria-hidden="true" />
-      <div className="portrait-window">{photo}</div>
-      <div className="portrait-door" aria-hidden="true">
-        <span className="portrait-handle" />
-      </div>
+    <div className="cat portrait portrait-window">
+      {photo}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={frame.src} alt="" className="portrait-frame" />
     </div>
   );
 }
