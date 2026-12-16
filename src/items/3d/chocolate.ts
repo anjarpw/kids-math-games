@@ -1,6 +1,7 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, SphereGeometry } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { at, block, group, paint, wrapper } from "./core";
+import type { Parts } from "./crate";
 
 export const CHOC_CELL = 32;
 export const CHUNK_HEIGHT = 13;
@@ -111,4 +112,10 @@ export function box() {
   return group(...bars, boxPaper());
 }
 
-export const chocolateModels = { ones: chunk, tens: bar, hundreds: box };
+/** A bar's chunks, two across and five along; a box's bars, one on another. */
+const CHOCOLATE_PARTS: Parts = {
+  tens: Array.from({ length: 10 }, (_, i) => ({ u: Math.floor(i / 5) * CHOC_CELL, v: (i % 5) * CHOC_CELL, z: 0 })),
+  hundreds: Array.from({ length: 10 }, (_, i) => ({ u: 0, v: 0, z: i * LAYER })),
+};
+
+export const chocolateModels = { ones: chunk, tens: bar, hundreds: box, parts: CHOCOLATE_PARTS };

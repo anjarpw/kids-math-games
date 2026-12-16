@@ -1,4 +1,5 @@
-import { Box3, Mesh, type Object3D } from "three";
+import { Box3, Matrix4, Mesh, type Object3D } from "three";
+import type { Parts } from "./crate";
 import { candyModels } from "./candy";
 import { chocolateModels } from "./chocolate";
 import { balanceModel } from "./balance";
@@ -13,7 +14,7 @@ import { sushiModels } from "./sushi";
 import { timesModel } from "./times";
 import { tourModel } from "./tour";
 
-type Models = { ones: () => Object3D; tens: () => Object3D; hundreds: () => Object3D };
+type Models = { ones: () => Object3D; tens: () => Object3D; hundreds: () => Object3D; parts: Parts };
 const SETS: Record<string, Models> = {
   chocolate: chocolateModels,
   egg: eggModels,
@@ -37,8 +38,24 @@ export function buildModel(id: string): Object3D {
   // The times grid's cells: "times/cell/empty", "times/cell/2/17".
   if (set === "times") return timesModel([place, ...rest]);
   const models = SETS[set];
-  if (!models || !(place in models)) throw new Error(`no model ${id}`);
-  return models[place as keyof Models]();
+  if (!models || !(place === "ones" || place === "tens" || place === "hundreds")) throw new Error(`no model ${id}`);
+  return models[place]();
+}
+
+/**
+ * The ten smaller pieces a ten or a hundred ("egg/tens") is made of: each
+ * one's model ("egg/ones") and where it sits inside, from the bigger one's
+ * origin. Null for a one, or anything else.
+ */
+export function partsOf(id: string): { model: string; matrix: Matrix4 }[] | null {
+  const [set, place] = id.split("/");
+  const below = place === "tens" ? "ones" : place === "hundreds" ? "tens" : null;
+  const models = SETS[set];
+  if (!below || !models) return null;
+  return models.parts[place as "tens" | "hundreds"].map((p) => ({
+    model: `${set}/${below}`,
+    matrix: new Matrix4().makeRotationY(((p.rot ?? 0) * Math.PI) / 180).setPosition(p.u, p.z, p.v),
+  }));
 }
 
 const boxes = new Map<string, Box3>();

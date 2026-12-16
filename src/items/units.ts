@@ -269,6 +269,30 @@ export function lineUpGroups(groups: Object3D[], gap = 0): Group {
     return all
 }
 
+/**
+ * 4. Groups set one after another along z, in the order given: the first
+ * stays where it is, and each after it starts `gap` after the one before's
+ * bounding box ends along z, its x and y as they are. Returns them as one
+ * group, with an invisible mesh for the box round them all. A group with
+ * nothing in it (no bounding box) is left out, and leaves no gap.
+ */
+export function lineUpGroupsAlongZ(groups: Object3D[], gap = 0): Group {
+    const all = new Group()
+    const bounds = new Box3()
+    let z: number | null = null
+    for (const group of groups) {
+        const box = boundingBoxOf(group)
+        if (!box) continue
+        if (z !== null) group.position.z += z - box.refPosition.z
+        all.add(group)
+        const moved = boundingBoxOf(group)!
+        bounds.union(toBox3(moved))
+        z = moved.refPosition.z + moved.size.z + gap
+    }
+    if (!bounds.isEmpty()) all.add(boundingBoxMesh(fromBox3(bounds)))
+    return all
+}
+
 const fromBox3 = (b: Box3): BoundingBox3D => ({ refPosition: { x: b.min.x, y: b.min.y, z: b.min.z }, size: { x: b.max.x - b.min.x, y: b.max.y - b.min.y, z: b.max.z - b.min.z } })
 const toBox3 = ({ refPosition: at, size }: BoundingBox3D) => new Box3(new Vector3(at.x, at.y, at.z), new Vector3(at.x + size.x, at.y + size.y, at.z + size.z))
 
@@ -290,6 +314,10 @@ export function rearrangeGroupItems(templates: ThreeLevelSize<Object3D>, quantit
         const low = new Box3().setFromObject(templates[place]).min
         const dimension = { refPosition: { x: low.x, y: low.y, z: low.z }, size: c.size }
         const group = stackItems(templates[place], dimension, quantities[place], c.rearrangeFn)
+        // Each item named by its place and number, "tens-3", so it can be told apart from the others.
+        group.children.forEach((item, i) => {
+            if (item.name !== BOUNDING_BOX) item.name = `${place}-${i}`
+        })
         if (c.shift) {
             const by = c.shift({ ...before })
             group.position.set(by.x ?? 0, by.y ?? 0, by.z ?? 0)

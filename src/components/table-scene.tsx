@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { LiveSvg } from "@/items/3d/piece-image";
-import { Breakdown, HoverParts, partOf, SMALLER } from "./breakdown";
+import { Breakdown, SMALLER } from "./breakdown";
 import type { ItemSet } from "@/items";
 import { split, VALUE } from "@/game/stocking";
 import type { Place } from "@/items/types";
@@ -106,69 +106,38 @@ export function levelBox(items: ItemSet, max: number, width = TABLE_WIDTH) {
   return box;
 }
 
-/**
- * The things for one number, lying on a table: the biggest packs, the middle
- * packs and the single things together, with nothing drawn between them. The
- * count is for the player to find. The legend above it (see Legend) shows
- * what each kind of piece is worth.
- */
-export function TableScene({ items, target, places, max }: { items: ItemSet; target: number; places: readonly Place[]; max: number }) {
-  const { laid, height } = useMemo(() => lay(items, target), [items, target]);
-  const level = useMemo(() => levelBox(items, max), [items, max]);
-  const keyText = places.map((p) => `one ${keyLabel(items, p)}`).join(", ");
-
-  return (
-    <LiveSvg
-      className="table-scene"
-      // As big as the level's biggest pile, this one in the middle of it.
-      viewBox={`${(TABLE_WIDTH - level.width) / 2} ${(height - level.height) / 2} ${level.width} ${level.height}`}
-      preserveAspectRatio="xMidYMid meet"
-      role="img"
-      aria-label={`The ${items.subject}, lying on a table. Count them. Key: ${keyText}.`}
-    >
-      <g>
-        {laid.map(({ key, place, x, y }) => (
-          <g key={key} transform={`translate(${x} ${y})`}>
-            <HoverParts item={items[place]} part={partOf(items, place)} />
-          </g>
-        ))}
-      </g>
-    </LiveSvg>
-  );
-}
-
 /*
- * The legend's grid, which is not drawn: a column for each kind of piece, as
- * wide as its piece or its label, whichever is wider; a row for the pieces,
- * which stand on its bottom line, and under it a row for their labels. The
- * white panel goes round it.
+ * The legend: a white panel holding a grid, which is not drawn. A column for
+ * each kind of piece, as wide as its piece or its label, whichever is wider;
+ * each cell has the piece, drawn live on its own 3D canvas, standing on the
+ * bottom line of a row as tall as the tallest piece, and its label under it.
+ * Every size is in the pieces' drawing units, and a unit is a fixed share of
+ * the legend's width, so the pieces keep their sizes next to each other and
+ * everything grows and shrinks together.
  */
 const GRID = {
   /** Room inside the panel round the grid; more above the pieces, about 20px on a tablet. */
   pad: { top: 51, side: 10, bottom: 24 },
   columnGap: 36,
-  rowGap: 8,
-  /** The label row: the first line's letters, down to the second's baseline, and room for its tails. */
-  labelRow: KEY_FONT * 0.85 + KEY_SECOND + KEY_FONT * 0.25,
+  /** Between a piece and its label. */
+  rowGap: 4,
+  /** The panel's round corners. */
+  corner: 24,
 };
+/** The label's lines, from one baseline to the next, for the size of the cell's text. */
+const LINE = KEY_SECOND / KEY_FONT;
 /** The panel is at least this many times as wide as it is tall: with few kinds the grid sits in the middle of a wider panel, so the legend stays short. */
 const LEGEND_SHAPE = 1.8;
 
-/** The legend's grid for `places`, biggest piece first: each column's left edge and width, the piece row's height, and the panel's size. */
+/** The legend's grid for `places`, biggest piece first: each column and its width, the piece row's height, the panel's width and the room either side of the grid. */
 function layLegend(items: ItemSet, places: readonly Place[]) {
   const shown = BACK_TO_FRONT.filter((p) => places.includes(p));
-  const widths = shown.map((p) => Math.max(items[p].size.width, labelWidth(items, p)));
+  const columns = shown.map((place) => ({ place, width: Math.max(items[place].size.width, labelWidth(items, place)) }));
   const pieceRow = Math.max(...shown.map((p) => items[p].size.height));
-  const gridWidth = widths.reduce((sum, w) => sum + w, 0) + GRID.columnGap * (shown.length - 1);
-  const height = GRID.pad.top + pieceRow + GRID.rowGap + GRID.labelRow + GRID.pad.bottom;
+  const gridWidth = columns.reduce((sum, c) => sum + c.width, 0) + GRID.columnGap * (columns.length - 1);
+  const height = GRID.pad.top + pieceRow + GRID.rowGap + 2 * KEY_FONT * LINE + GRID.pad.bottom;
   const width = Math.max(gridWidth + 2 * GRID.pad.side, height * LEGEND_SHAPE);
-  let left = (width - gridWidth) / 2;
-  const columns = shown.map((place, i) => {
-    const column = { place, left, width: widths[i] };
-    left += widths[i] + GRID.columnGap;
-    return column;
-  });
-  return { columns, pieceRow, width, height };
+  return { columns, pieceRow, width, side: (width - gridWidth) / 2 };
 }
 
 /**
@@ -177,40 +146,51 @@ function layLegend(items: ItemSet, places: readonly Place[]) {
  * made of and back. For the top of a game's board.
  */
 export function Legend({ items, places }: { items: ItemSet; places: readonly Place[] }) {
-  const { columns, pieceRow, width, height } = useMemo(() => layLegend(items, places), [items, places]);
-  const labelTop = GRID.pad.top + pieceRow + GRID.rowGap;
+  const { columns, pieceRow, width, side } = useMemo(() => layLegend(items, places), [items, places]);
+  /** n drawing units, on screen: the legend is `width` units across. */
+  const u = (n: number) => `calc(var(--u) * ${n})`;
   return (
-    <LiveSvg
+    <div
       className="legend"
-      // Its camera is fixed: it does not swing with the mouse, on any page.
+      // Its cameras are fixed: they do not swing with the mouse, on any page.
       data-still=""
-      // Just the white panel, so its edges line up with the controls beside it.
-      viewBox={`0 0 ${width} ${height}`}
-      preserveAspectRatio="xMinYMid meet"
       role="img"
       aria-label={`Key: ${columns.map((c) => `one ${keyLabel(items, c.place)}`).join(", ")}.`}
     >
-      <rect width={width} height={height} rx={24} className="table-key-panel" />
-      {columns.map(({ place, left, width: w }) => {
-        const { componentRef: Piece, size } = items[place];
-        const smaller = SMALLER[place];
-        // The piece in the middle of its column, standing on the piece row's bottom line; its label in the middle under it.
-        const x = left + (w - size.width) / 2;
-        const y = GRID.pad.top + pieceRow - size.height;
-        const middle = left + w / 2;
-        return (
-          <g key={place} data-group={`key-${place}`} data-room={`${x} ${y} ${size.width} ${size.height}`}>
-            <g transform={`translate(${x} ${y})`}>{smaller ? <Breakdown whole={items[place]} part={items[smaller]} /> : <Piece />}</g>
-            <text x={middle} y={labelTop + KEY_FONT * 0.85} textAnchor="middle" fontSize={KEY_FONT} className="table-key-label">
-              {keyLines(items, place).map((line, i) => (
-                <tspan key={i} x={middle} dy={i ? KEY_SECOND : 0}>
-                  {line}
-                </tspan>
-              ))}
-            </text>
-          </g>
-        );
-      })}
-    </LiveSvg>
+      <div
+        className="legend-panel"
+        style={
+          {
+            "--u": `calc(100cqi / ${width})`,
+            gridTemplateColumns: columns.map((c) => `minmax(0, ${c.width}fr)`).join(" "),
+            columnGap: u(GRID.columnGap),
+            padding: `${u(GRID.pad.top)} ${u(side)} ${u(GRID.pad.bottom)}`,
+            borderRadius: u(GRID.corner),
+          } as CSSProperties
+        }
+      >
+        {columns.map(({ place, width: w }) => {
+          const { componentRef: Piece, size } = items[place];
+          const smaller = SMALLER[place];
+          // The piece in the middle of its cell, standing on the bottom line.
+          const x = (w - size.width) / 2;
+          const y = pieceRow - size.height;
+          return (
+            <div key={place} className="legend-cell">
+              <LiveSvg viewBox={`0 0 ${w} ${pieceRow}`} style={{ aspectRatio: `${w} / ${pieceRow}` }} aria-hidden="true">
+                <g data-group={`key-${place}`} data-room={`${x} ${y} ${size.width} ${size.height}`}>
+                  <g transform={`translate(${x} ${y})`}>{smaller ? <Breakdown whole={items[place]} part={items[smaller]} /> : <Piece />}</g>
+                </g>
+              </LiveSvg>
+              <div className="legend-label" style={{ fontSize: u(KEY_FONT), lineHeight: LINE, marginTop: u(GRID.rowGap) }}>
+                {keyLines(items, place).map((line, i) => (
+                  <div key={i}>{line}</div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }

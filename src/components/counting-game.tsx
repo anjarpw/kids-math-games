@@ -4,7 +4,7 @@ import { GameNav } from "./game-nav";
 import { Guide } from "./guide";
 import { useEffect, useMemo, useState } from "react";
 import { checkGuess, MAX_DIGITS } from "@/game/counting";
-import { randomTarget, type Names, type Verdict } from "@/game/stocking";
+import { randomTarget, split, type Names, type Verdict } from "@/game/stocking";
 import { findRange, type RangeId } from "@/game/ranges";
 import type { ItemSet } from "@/items";
 import { PLACES } from "@/items/types";
@@ -12,7 +12,8 @@ import { SolvedSplash } from "./cheer-splash";
 import { FinishSplash } from "./finish-splash";
 import { TurnBadge } from "./turn-badge";
 import { useSession } from "./use-session";
-import { Legend, TableScene } from "./table-scene";
+import { Legend } from "./table-scene";
+import { StockScene } from "./stock-scene";
 import { NumberParts, PieceCounts } from "./number-parts";
 import "./game.css";
 
@@ -29,6 +30,8 @@ export function CountingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
   );
 
   const [target, setTarget] = useState(() => randomTarget(range));
+  // The pieces for it: kept the same until the number changes, so the scene is not built again on every key.
+  const counts = useMemo(() => split(target), [target]);
   const [typed, setTyped] = useState("");
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [points, setPoints] = useState(0);
@@ -97,8 +100,11 @@ export function CountingGame({ rangeId, items: chosen }: { rangeId: RangeId; ite
         <TurnBadge turn={session.turn} score={session.score} level={`${range.min} to ${range.max}`} />
       </header>
 
+      {/* The pieces for the number in 3D, set out as on the stocking tray (see arrangement.ts), the camera fitted round them. */}
       <div className="board board-table">
-        <TableScene items={items} target={target} places={range.places} max={range.max} />
+        <div className="table-3d" role="img" aria-label={`The ${items.subject}, lying on a table. Count them.`}>
+          <StockScene items={items} counts={counts} />
+        </div>
       </div>
 
       {/* What to do, said by the chosen character; the cheer for a right answer is the splash. */}

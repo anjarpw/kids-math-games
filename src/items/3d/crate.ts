@@ -9,6 +9,11 @@ import { at, group } from "./core";
 
 export type Slot = { u: number; v: number; rot?: number };
 
+/** Where a smaller piece sits inside a bigger one, in the bigger one's units: its origin at (u, v, z), turned `rot` degrees about the upright. */
+export type Placement = { u: number; v: number; z: number; rot?: number };
+/** Where the ten smaller pieces sit inside a ten and inside a hundred, in the order they are built. */
+export type Parts = { tens: Placement[]; hundreds: Placement[] };
+
 export type CrateKit3D = {
   thing: {
     /** Stands on (0, 0, 0), the middle of where it touches the ground, turned by `rot` degrees. */
@@ -47,7 +52,17 @@ export type CrateKit3D = {
   };
 };
 
-/** The three models of a set: one thing, a tray of ten, and a stack of ten trays. */
+/** Where the things sit on a tray (its slots, on its floor), and where the trays stand in a stack (column by column, each pile bottom up). */
+export function crateParts(kit: CrateKit3D): Parts {
+  const { tray, stack } = kit;
+  const { du, dv } = stackFoot(kit);
+  return {
+    tens: tray.slots.map((s) => ({ u: s.u, v: s.v, z: tray.rim, rot: s.rot })),
+    hundreds: Array.from({ length: stack.cols }, (_, c) => Array.from({ length: stack.layers }, (_, l) => ({ u: c * du, v: c * dv, z: l * stack.layer }))).flat(),
+  };
+}
+
+/** The three models of a set: one thing, a tray of ten, and a stack of ten trays; and where the smaller ones sit in the bigger. */
 export function crateModels(kit: CrateKit3D) {
   const { thing, tray, stack } = kit;
   const fullTray = (open: boolean) =>
@@ -63,6 +78,7 @@ export function crateModels(kit: CrateKit3D) {
       ).flat();
       return group(...trays, ...(stack.build ? [stack.build(u, v, topZ)] : []));
     },
+    parts: crateParts(kit),
   };
 }
 

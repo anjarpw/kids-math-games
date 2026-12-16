@@ -169,13 +169,16 @@ const templates = new Map<string, Group>();
 /**
  * A piece's model, to copy into a scene of one's own (with clone): its meshes
  * merged by material, as drawn here, leaving out what shows only on hover.
- * Copies share its geometry and materials.
+ * Copies share its geometry and materials, and say what they are a copy of
+ * in userData.model.
  */
 export function modelTemplate(id: string): Group {
   let t = templates.get(id);
   if (!t) {
     t = new Group();
     for (const part of prepare(id).parts) if (!part.inside) t.add(new Mesh(part.mesh.geometry, part.material));
+    // Copies keep it: what each is a copy of, "egg/tens".
+    t.userData.model = id;
     templates.set(id, t);
   }
   return t;

@@ -404,31 +404,24 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 .tour-down { grid-area: down; }
 .tour-right { grid-area: right; }
 .board-table { display: flex; flex-direction: column; min-height: 0; }
-.table-scene { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
-/* The legend's panel and labels (see Legend in table-scene.tsx). */
-/* It stands out from the board: a solid white panel. */
-.table-key-panel { fill: var(--surface); }
-.table-key-label { fill: var(--ink); font-weight: 800; }
 
-/* Addition: two numbers written one above the other, each beside a basket of its pieces. */
+/* Addition: two numbers written one above the other, the answer under them, and beside them the pieces in 3D. */
 @property --lift { syntax: "<number>"; inherits: true; initial-value: 0; }
 @property --spin { syntax: "<number>"; inherits: true; initial-value: 0; }
 @property --turn { syntax: "<number>"; inherits: true; initial-value: 0; }
 .board-sum { display: flex; flex-direction: column; min-height: 0; }
-.sum-scene { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
+.sum-scene { display: flex; align-items: center; gap: var(--space-6); width: 100%; height: 100%; min-height: 0; }
+.sum-numbers { flex: none; width: 22%; height: auto; overflow: visible; }
+/* The 3D scene fills this box. */
+.sum-pieces { position: relative; flex: 1; align-self: stretch; min-width: 0; }
 .sum-number { fill: var(--ink); font-weight: 900; font-variant-numeric: tabular-nums; }
 .sum-answer { fill: var(--title); }
 .sum-blank { fill: var(--title-shadow); }
 .sum-line { stroke: var(--ink); }
-/* The pieces glide into one basket; groups of ten fade into the bigger piece and back. */
-.sum-piece { transition: transform 0.9s ease-in-out, --lift 0.9s ease-in-out, opacity 0.35s ease-in-out; }
 /* A legend's piece and the ten it is made of, taking turns. */
 .breakdown-piece { transition: opacity 1s ease-in-out; }
 /* Under the mouse, a piece opens into its parts at once. */
 .breakdown-quick { transition-duration: 0.3s; }
-/* A yellow light behind what is carried: it comes on once the pieces are together. */
-.carry-glow { opacity: 0; transition: opacity 0.3s; }
-.carry-glow-on { opacity: 1; transition: opacity 0.6s 0.7s; }
 
 /* The number typed so far, and the keys to type it with. */
 .answer {
@@ -502,11 +495,9 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
   .cheer-splash,
   .balloon { animation: none; }
   .confetti { display: none; }
-  .sum-piece,
   .breakdown-piece,
   .balance-box,
-  .balance-piece,
-  .carry-glow { transition: none; }
+  .balance-piece { transition: none; }
 }
 
 /* Who cheers the player on: a round face at the top left, and the four to pick from. */
@@ -601,9 +592,15 @@ a.level, .game a.back { color: var(--on-surface); text-decoration: none; }
 }
 
 /* The legend: a row of the pieces and what each is worth, at the top of the controls column. */
-/* As wide as the controls column; its height follows from the picture's shape. */
-.legend { display: block; flex: none; align-self: stretch; width: 100%; height: auto; overflow: visible; }
-.board-table .table-scene, .board-sum .sum-scene { flex: 1; min-height: 0; }
+/* As wide as the controls column; its height follows from its contents, which are sized from its width (see Legend). */
+.legend { display: block; flex: none; align-self: stretch; width: 100%; container-type: inline-size; }
+.legend-panel { display: grid; grid-auto-flow: column; align-items: end; background: var(--surface); }
+.legend-cell { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
+.legend-cell > .live { width: 100%; }
+.legend-label { color: var(--ink); font-weight: 800; text-align: center; white-space: nowrap; }
+.board-sum .sum-scene { flex: 1; min-height: 0; }
+/* The counting game's pieces in 3D: the scene fills this box. */
+.table-3d { position: relative; flex: 1; min-height: 0; }
 
 /* − and +: the whole app smaller or bigger. */
 .scale-buttons { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 2rem; background: var(--surface); box-shadow: 0 2px 6px rgb(0 0 0 / 0.12); }
